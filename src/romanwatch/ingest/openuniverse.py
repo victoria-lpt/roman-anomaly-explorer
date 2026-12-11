@@ -143,7 +143,15 @@ def fetch_exposure(ref: ExposureRef, cfg: SourceConfig) -> Exposure:
 
 
 def sample_exposures(pointings: list[int], n: int, filter: str, seed: int = 0) -> list[ExposureRef]:
-    """Pick n exposures spread over distinct pointings, one random SCA each."""
-    rng = np.random.default_rng(seed)
-    chosen = rng.choice(pointings, size=min(n, len(pointings)), replace=False)
-    return [ExposureRef(filter, int(p), int(rng.integers(1, N_SCA + 1))) for p in chosen]
+    """Pick n exposures over distinct pointings, one pseudo-random SCA each.
+
+    Prefix-stable: the first k exposures for n > k are the same as for n == k, so growing the
+    dataset reuses existing shards instead of reshuffling.
+    """
+    order = np.random.default_rng(seed).permutation(sorted(pointings))[:n]
+    return [
+        ExposureRef(
+            filter, int(p), int(np.random.default_rng([seed, int(p)]).integers(1, N_SCA + 1))
+        )
+        for p in order
+    ]

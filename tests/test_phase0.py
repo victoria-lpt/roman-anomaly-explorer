@@ -142,3 +142,9 @@ def test_get_raises_missing_without_retry(monkeypatch):
     with pytest.raises(ou.MissingInArchive):
         ou._get("https://example.invalid/x")
     assert len(calls) == 1
+
+
+def test_sample_exposures_prefix_stable():
+    small = sample_exposures(list(range(500)), 10, "H158", seed=3)
+    big = sample_exposures(list(range(500)), 50, "H158", seed=3)
+    assert big[:10] == small

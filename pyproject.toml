@@ -17,6 +17,8 @@ dependencies = [
     "requests>=2.32",
     "astropy-healpix>=1.0",
     "matplotlib>=3.11.2",
+    "scikit-learn>=1.10.0",
+    "mlflow-skinny>=3.18.1",
 ]
 
 [project.scripts]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -68,7 +69,12 @@ def process_exposure(ref: ExposureRef, cfg: Config, seed: int = 0) -> ShardResul
     return ShardResult(ref.exposure_id, len(det.sources), len(src), time.perf_counter() - t0)
 
 
-def run_ingest(cfg: Config, n_exposures: int, workers: int = 4, seed: int = 0) -> list[ShardResult]:
+def _lower_priority() -> None:
+    """Run workers at low CPU priority so ingest does not slow down the machine."""
+    os.nice(10)
+
+
+def run_ingest(cfg: Config, n_exposures: int, workers: int = 2, seed: int = 0) -> list[ShardResult]:
     cap = cfg.disk_cap_gb * 1e9
     used = dir_size_bytes(cfg.data_path)
     if used >= cap:
@@ -79,7 +85,7 @@ def run_ingest(cfg: Config, n_exposures: int, workers: int = 4, seed: int = 0) -
     log.info("%d pointings available; processing %d exposures", len(pointings), len(refs))
 
     results: list[ShardResult] = []
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=_lower_priority) as pool:
         futures = {pool.submit(process_exposure, r, cfg, seed): r for r in refs}
         for fut in as_completed(futures):
             ref = futures[fut]

@@ -8,3 +8,4 @@ __pycache__/
 /mlruns/
 /artifacts/
 *.egg-info/
+logs/

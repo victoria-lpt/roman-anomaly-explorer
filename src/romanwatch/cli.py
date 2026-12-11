@@ -17,7 +17,9 @@ def _ingest_sim(args: argparse.Namespace) -> None:
     from romanwatch.ingest.pipeline import run_ingest
 
     cfg = load_config(args.config)
-    run_ingest(cfg, n_exposures=args.n, workers=args.workers, seed=args.seed)
+    run_ingest(
+        cfg, n_exposures=args.n, workers=args.workers, seed=args.seed, max_mbps=args.max_mbps
+    )
 
 
 def _stats(args: argparse.Namespace) -> None:
@@ -122,6 +124,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=5, help="number of exposures")
     p.add_argument("--workers", type=int, default=2, help="parallel downloads (keep low)")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument(
+        "--max-mbps",
+        type=float,
+        default=None,
+        help="total download cap in Mbit/s, shared by all workers (default: unlimited)",
+    )
     p.set_defaults(func=_ingest_sim)
 
     p = sub.add_parser("stats", help="summarise the local cutout dataset")

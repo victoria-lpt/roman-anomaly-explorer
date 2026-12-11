@@ -121,19 +121,42 @@ def parse_truth(text: str) -> pd.DataFrame:
     return df
 
 
+_RATE_LIMIT: float | None = None  # bytes/s for this process; None = unlimited
+
+
+def set_rate_limit(bytes_per_s: float | None) -> None:
+    """Cap this process's download rate (set per worker so the total stays bounded)."""
+    global _RATE_LIMIT
+    _RATE_LIMIT = bytes_per_s if bytes_per_s and bytes_per_s > 0 else None
+
+
+def _stream(url: str) -> Iterator[bytes]:
+    """Yield the body of url in chunks, sleeping as needed to respect the rate limit."""
+    chunk_size = 1 << 16
+    start, received = time.monotonic(), 0
+    with _get(url, stream=True) as r:
+        for chunk in r.iter_content(chunk_size=chunk_size):
+            yield chunk
+            received += len(chunk)
+            if _RATE_LIMIT:
+                ahead = received / _RATE_LIMIT - (time.monotonic() - start)
+                if ahead > 0:
+                    time.sleep(ahead)
+
+
 @contextmanager
 def _download_to_temp(url: str) -> Iterator[Path]:
     with tempfile.NamedTemporaryFile(suffix=".fits.gz") as tmp:
-        with _get(url, stream=True) as r:
-            for chunk in r.iter_content(chunk_size=1 << 20):
-                tmp.write(chunk)
+        for chunk in _stream(url):
+            tmp.write(chunk)
         tmp.flush()
         yield Path(tmp.name)
 
 
 def fetch_exposure(ref: ExposureRef, cfg: SourceConfig) -> Exposure:
     """Stream one exposure and its truth file. Nothing is kept on disk afterwards."""
-    truth = parse_truth(_get(f"{cfg.bucket_url}/{ref.truth_key(cfg.prefix)}").text)
+    truth_bytes = b"".join(_stream(f"{cfg.bucket_url}/{ref.truth_key(cfg.prefix)}"))
+    truth = parse_truth(truth_bytes.decode())
     image_url = f"{cfg.bucket_url}/{ref.image_key(cfg.prefix)}"
     with _download_to_temp(image_url) as path, fits.open(path) as hdul:
         sci = np.asarray(hdul["SCI"].data, dtype=np.float32)

@@ -1,0 +1,23 @@
+# Roman Anomaly Explorer default configuration. Paths are relative to the repository root.
+data_dir: data
+disk_cap_gb: 10.0
+
+source:
+  bucket_url: https://nasa-irsa-simulations.s3.us-east-1.amazonaws.com
+  prefix: openuniverse2024/roman/full/RomanWAS
+  filter: H158
+
+detection:
+  background_box: 128       # px, Background2D mesh size
+  threshold_sigma: 5.0      # detection threshold above local background rms
+  min_pixels: 9             # connected pixels for a detection
+  edge_margin: 32           # px; skip sources whose cutout would cross the detector edge
+  truth_match_radius: 2.0   # px; nearest-truth match radius
+
+cutouts:
+  size: 64                  # px, square
+  dtype: float16            # stored in units of local background sigma
+  max_per_exposure: 6000    # random subsample cap to bound disk use
+
+splits:
+  healpix_nside: 32         # ~1.8 deg pixels; splits are made per HEALPix pixel

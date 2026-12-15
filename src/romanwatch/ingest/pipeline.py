@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from romanwatch.ingest.openuniverse import (
     fetch_exposure,
     list_pointings,
     sample_exposures,
+    set_rate_limit,
 )
 from romanwatch.process.cutouts import dir_size_bytes, extract, in_bounds, shard_exists, write_shard
 from romanwatch.process.detect import detect, match_truth
@@ -68,7 +70,19 @@ def process_exposure(ref: ExposureRef, cfg: Config, seed: int = 0) -> ShardResul
     return ShardResult(ref.exposure_id, len(det.sources), len(src), time.perf_counter() - t0)
 
 
-def run_ingest(cfg: Config, n_exposures: int, workers: int = 4, seed: int = 0) -> list[ShardResult]:
+def _init_worker(bytes_per_s: float | None) -> None:
+    """Low CPU priority and a per-worker share of the download bandwidth cap."""
+    os.nice(10)
+    set_rate_limit(bytes_per_s)
+
+
+def run_ingest(
+    cfg: Config,
+    n_exposures: int,
+    workers: int = 2,
+    seed: int = 0,
+    max_mbps: float | None = None,
+) -> list[ShardResult]:
     cap = cfg.disk_cap_gb * 1e9
     used = dir_size_bytes(cfg.data_path)
     if used >= cap:
@@ -76,10 +90,19 @@ def run_ingest(cfg: Config, n_exposures: int, workers: int = 4, seed: int = 0) -
         return []
     pointings = list_pointings(cfg.source)
     refs = sample_exposures(pointings, n_exposures, cfg.source.filter, seed)
-    log.info("%d pointings available; processing %d exposures", len(pointings), len(refs))
+    log.info(
+        "%d pointings available; processing %d exposures (bandwidth cap: %s)",
+        len(pointings),
+        len(refs),
+        f"{max_mbps} Mbit/s" if max_mbps else "none",
+    )
 
     results: list[ShardResult] = []
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        initializer=_init_worker,
+        initargs=(max_mbps * 1e6 / 8 / workers if max_mbps else None,),
+    ) as pool:
         futures = {pool.submit(process_exposure, r, cfg, seed): r for r in refs}
         for fut in as_completed(futures):
             ref = futures[fut]

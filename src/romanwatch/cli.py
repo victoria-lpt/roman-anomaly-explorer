@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 import pandas as pd
 
@@ -114,6 +115,141 @@ def _baseline(args: argparse.Namespace) -> None:
                     print(res["per_type"].round(3).to_string())
 
 
+def _print_eval(name: str, results: dict) -> None:
+    for which, res in results.items():
+        s = res["summary"]
+        print(
+            f"{name} [{which}] AUROC {s['anomaly_auroc']:.3f} "
+            f"AUPRC {s['anomaly_auprc']:.3f} P@100 {s['anomaly_precision_at_100']:.2f}"
+        )
+    print(results["test"]["per_type"].round(3).to_string())
+
+
+def _train_encoder(args: argparse.Namespace) -> None:
+    import mlflow
+
+    from romanwatch import tracking
+    from romanwatch.data.dataset import CutoutStore
+    from romanwatch.eval.encoder_eval import evaluate_encoder, monitor_set
+    from romanwatch.train.ssl import SSLConfig, train_ssl
+
+    cfg = load_config(args.config)
+    store = CutoutStore(cfg.cutout_dir)
+    split = _load_split(cfg, store)
+    ssl_cfg = SSLConfig(
+        augment=args.augment,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        samples_per_epoch=args.samples_per_epoch,
+        seed=args.seed,
+        threads=args.threads,
+    )
+    name = args.run_name or f"simclr_{args.augment}_s{args.seed}"
+    out_dir = REPO_ROOT / "artifacts" / "encoder" / name
+    train_x = store.stamps(store.index.loc[(split == "train").to_numpy(), "gid"].to_numpy())
+    if args.max_train:
+        train_x = train_x[: args.max_train]
+
+    tracking.setup("encoder")
+    with mlflow.start_run(run_name=name):
+        mlflow.log_params({**ssl_cfg.__dict__, "n_train": len(train_x)})
+        encoder = train_ssl(
+            train_x,
+            ssl_cfg,
+            out_dir,
+            monitor=monitor_set(store, split),
+            log_metric=mlflow.log_metric,
+        )
+        del train_x
+        results = evaluate_encoder(
+            encoder, store, split, cfg.data_path / "benchmark", out_dir / "eval", seed=args.seed
+        )
+        mlflow.log_artifact(str(out_dir / "encoder.pt"))
+    _print_eval(name, results)
+
+
+def _eval_encoder(args: argparse.Namespace) -> None:
+    import mlflow
+    import torch
+
+    from romanwatch import tracking
+    from romanwatch.data.dataset import CutoutStore
+    from romanwatch.eval.encoder_eval import evaluate_encoder
+    from romanwatch.models.encoder import Encoder
+    from romanwatch.train.ssl import load_encoder
+
+    cfg = load_config(args.config)
+    store = CutoutStore(cfg.cutout_dir)
+    split = _load_split(cfg, store)
+    if args.random_init:
+        torch.manual_seed(args.seed)
+        encoder, name = Encoder().eval(), f"random_init_s{args.seed}"
+    else:
+        encoder, name = load_encoder(args.ckpt), args.ckpt.parent.name
+    tracking.setup("encoder")
+    with mlflow.start_run(run_name=f"eval_{name}"):
+        mlflow.log_params({"encoder": name, "seed": args.seed})
+        out_dir = REPO_ROOT / "artifacts" / "encoder" / name / "eval"
+        results = evaluate_encoder(
+            encoder, store, split, cfg.data_path / "benchmark", out_dir, seed=args.seed
+        )
+    _print_eval(name, results)
+
+
+def _artefact_head(args: argparse.Namespace) -> None:
+    import json
+    from collections.abc import Callable
+    from functools import partial
+
+    import mlflow
+    import numpy as np
+    import torch
+
+    from romanwatch import tracking
+    from romanwatch.data.dataset import CutoutStore
+    from romanwatch.eval.benchmark import load_benchmark
+    from romanwatch.models.baselines import PixelPCA
+    from romanwatch.train.artefact_head import build_training_set, evaluate_head, train_head
+    from romanwatch.train.ssl import embed, load_encoder
+
+    cfg = load_config(args.config)
+    store = CutoutStore(cfg.cutout_dir)
+    split = _load_split(cfg, store)
+    x, y = build_training_set(store, split, n_per_class=args.n_per_class, seed=args.seed)
+
+    featurize: Callable[[np.ndarray], np.ndarray]
+    if args.ckpt:
+        encoder, name = load_encoder(args.ckpt), args.ckpt.parent.name
+        featurize = partial(embed, encoder)
+    else:
+        pca, name = PixelPCA(64, args.seed).fit(x), "pca"
+        featurize = pca.embed
+
+    head = train_head(featurize(x), y, seed=args.seed)
+    out_dir = REPO_ROOT / "artifacts" / "artefact_head" / name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    torch.save(head.state_dict(), out_dir / "head.pt")
+
+    tracking.setup("artefact_head")
+    with mlflow.start_run(run_name=name):
+        mlflow.log_params({"features": name, "n_per_class": args.n_per_class, "seed": args.seed})
+        for which in ("val", "test"):
+            bx, bmeta = load_benchmark(cfg.data_path / "benchmark", which)
+            res = evaluate_head(head, featurize, bx, bmeta)
+            (out_dir / f"{which}.json").write_text(json.dumps(res, indent=2))
+            mlflow.log_metrics(
+                {
+                    f"{which}/macro_f1": res["macro_f1"],
+                    f"{which}/anomalies_flagged_as_artefact": res["anomalies_flagged_as_artefact"],
+                }
+            )
+            f1 = {c: round(v["f1-score"], 3) for c, v in res["per_class"].items()}
+            print(
+                f"{name} [{which}] macro-F1 {res['macro_f1']:.3f} "
+                f"anomalies→artefact {res['anomalies_flagged_as_artefact']:.3f} F1 {f1}"
+            )
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="romanwatch")
@@ -151,6 +287,30 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--n-train", type=int, default=50000)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=_baseline)
+
+    p = sub.add_parser("train-encoder", help="train the SimCLR cutout encoder and evaluate it")
+    p.add_argument("--augment", choices=["physics", "standard"], default="physics")
+    p.add_argument("--epochs", type=int, default=30)
+    p.add_argument("--batch-size", type=int, default=256)
+    p.add_argument("--samples-per-epoch", type=int, default=None)
+    p.add_argument("--max-train", type=int, default=None, help="cap training set (smoke tests)")
+    p.add_argument("--threads", type=int, default=12)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--run-name", default=None)
+    p.set_defaults(func=_train_encoder)
+
+    p = sub.add_parser("eval-encoder", help="evaluate a trained or random-init encoder")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ckpt", type=Path)
+    g.add_argument("--random-init", action="store_true")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_eval_encoder)
+
+    p = sub.add_parser("artefact-head", help="train and evaluate the artefact classifier")
+    p.add_argument("--ckpt", type=Path, default=None, help="encoder checkpoint (default: PCA)")
+    p.add_argument("--n-per-class", type=int, default=5000)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_artefact_head)
 
     args = parser.parse_args(argv)
     args.func(args)

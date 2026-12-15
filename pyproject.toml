@@ -19,6 +19,7 @@ dependencies = [
     "matplotlib>=3.11.2",
     "scikit-learn>=1.10.0",
     "mlflow-skinny>=3.18.1",
+    "torch>=2.5",
 ]
 
 [project.scripts]
@@ -49,3 +50,11 @@ markers = ["network: needs internet access to public S3 (deselect with -m 'not n
 [tool.mypy]
 python_version = "3.12"
 ignore_missing_imports = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

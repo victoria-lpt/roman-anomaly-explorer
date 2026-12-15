@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
 
@@ -251,6 +252,53 @@ def _artefact_head(args: argparse.Namespace) -> None:
             )
 
 
+def _build_catalog(args: argparse.Namespace) -> None:
+    from romanwatch.catalog import build_catalog, load_head
+    from romanwatch.data.dataset import CutoutStore
+    from romanwatch.train.ssl import load_encoder
+
+    cfg = load_config(args.config)
+    store = CutoutStore(cfg.cutout_dir)
+    split = _load_split(cfg, store)
+    encoder = load_encoder(args.ckpt)
+    head = load_head(args.head, encoder.dim) if args.head else None
+    name = args.name or args.ckpt.parent.name
+    cat = build_catalog(
+        store,
+        split,
+        encoder,
+        cfg.data_path / "catalog" / name,
+        head=head,
+        model_name=args.ckpt.parent.name,
+        n_map=args.n_map,
+    )
+    print(f"catalog {name}: {len(cat):,} objects")
+
+
+def _serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from romanwatch.api.app import AppConfig, create_app
+
+    cfg = load_config(args.config)
+    cat_dir = cfg.data_path / "catalog" / args.catalog
+    meta = json.loads((cat_dir / "meta.json").read_text())
+    model = meta["model"]
+    head = REPO_ROOT / "artifacts" / "artefact_head" / model / "head.pt"
+    app = create_app(
+        AppConfig(
+            catalog_dir=cat_dir,
+            cutout_dir=cfg.cutout_dir,
+            encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
+            head_ckpt=head if head.exists() else None,
+            artifacts_dir=REPO_ROOT / "artifacts",
+            feedback_db=cfg.data_path / "feedback.sqlite",
+            frontend_dir=REPO_ROOT / "web" / "dist",
+        )
+    )
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="romanwatch")
@@ -313,6 +361,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--n-per-class", type=int, default=5000)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=_artefact_head)
+
+    p = sub.add_parser("build-catalog", help="score every cutout for the web app")
+    p.add_argument("--ckpt", type=Path, required=True, help="encoder checkpoint")
+    p.add_argument("--head", type=Path, default=None, help="artefact head checkpoint")
+    p.add_argument("--name", default=None, help="catalog name (default: encoder run name)")
+    p.add_argument("--n-map", type=int, default=40000, help="points on the embedding map")
+    p.set_defaults(func=_build_catalog)
+
+    p = sub.add_parser("serve", help="run the web app (API + built frontend)")
+    p.add_argument("--catalog", required=True, help="catalog name under data/catalog/")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=_serve)
 
     args = parser.parse_args(argv)
     args.func(args)

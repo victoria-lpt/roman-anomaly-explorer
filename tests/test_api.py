@@ -1,0 +1,176 @@
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+from fastapi.testclient import TestClient
+
+from romanwatch.api.app import AppConfig, collect_insights, create_app
+from romanwatch.api.feedback import FeedbackStore
+from romanwatch.api.render import normalise, render_png
+from romanwatch.catalog import build_catalog
+from romanwatch.data.dataset import CutoutStore
+from romanwatch.models.encoder import Encoder
+from romanwatch.process.cutouts import write_shard
+from romanwatch.train.artefact_head import CLASSES, train_head
+
+
+def _make_shards(cutout_dir, n_shards=3, per=60, seed=0):
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[:64, :64]
+    for s in range(n_shards):
+        stamps = rng.normal(0, 1, (per, 64, 64)).astype(np.float32)
+        amp = rng.uniform(10, 200, per)
+        width = rng.uniform(1.0, 4.0, per)
+        stamps += amp[:, None, None] * np.exp(
+            -((xx - 32) ** 2 + (yy - 32) ** 2)[None] / (2 * width[:, None, None] ** 2)
+        )
+        kinds = rng.choice(["galaxy", "star"], per)
+        idx = pd.DataFrame(
+            {
+                "row": np.arange(per),
+                "exposure_id": f"H158_{s}_1",
+                "x": rng.uniform(100, 4000, per),
+                "y": rng.uniform(100, 4000, per),
+                "ra": rng.uniform(10, 11, per),
+                "dec": rng.uniform(-45, -44, per),
+                "healpix": s,
+                "snr": amp * 3,
+                "flux": amp * 10,
+                "area": width * 10,
+                "ellipticity": rng.uniform(0, 0.5, per),
+                "bright_dist": 1000.0,
+                "truth_type": kinds,
+            }
+        )
+        write_shard(cutout_dir, f"H158_{s}_1", stamps.astype(np.float16), idx)
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    root = tmp_path_factory.mktemp("rw")
+    cutouts = root / "cutouts"
+    _make_shards(cutouts)
+    store = CutoutStore(cutouts)
+    split = pd.Series(np.where(store.index["healpix"] == 0, "train", "test"))
+
+    torch.manual_seed(0)
+    enc_dir = root / "artifacts" / "encoder" / "toy"
+    enc_dir.mkdir(parents=True)
+    encoder = Encoder().eval()
+    torch.save({"encoder": encoder.state_dict(), "epoch": 0, "config": {}}, enc_dir / "encoder.pt")
+
+    rng = np.random.default_rng(0)
+    head = train_head(
+        rng.normal(0, 1, (100, encoder.dim)).astype(np.float32),
+        rng.integers(0, len(CLASSES), 100),
+        epochs=2,
+    )
+    head_path = root / "head.pt"
+    torch.save(head.state_dict(), head_path)
+
+    cat_dir = root / "catalog" / "toy"
+    build_catalog(store, split, encoder, cat_dir, head=head, model_name="toy", n_bank=50, n_map=100)
+
+    app = create_app(
+        AppConfig(
+            catalog_dir=cat_dir,
+            cutout_dir=cutouts,
+            encoder_ckpt=enc_dir / "encoder.pt",
+            head_ckpt=head_path,
+            artifacts_dir=root / "artifacts",
+            feedback_db=root / "feedback.sqlite",
+        )
+    )
+    return TestClient(app)
+
+
+def test_overview(client):
+    r = client.get("/api/overview").json()
+    assert r["n_objects"] == 180
+    assert r["n_exposures"] == 3
+    assert len(r["sky"]) == 3
+    assert r["model"]["model"] == "toy"
+    assert len(r["top_anomalies"]) <= 12
+
+
+def test_anomalies_sorted_and_paginated(client):
+    r = client.get("/api/anomalies", params={"limit": 10, "hide_artefacts": False}).json()
+    assert r["total"] == 180
+    scores = [it["anomaly_score"] for it in r["items"]]
+    assert scores == sorted(scores, reverse=True)
+    page2 = client.get(
+        "/api/anomalies", params={"limit": 10, "offset": 10, "hide_artefacts": False}
+    ).json()
+    assert {i["gid"] for i in page2["items"]}.isdisjoint({i["gid"] for i in r["items"]})
+
+
+def test_object_image_and_similar(client):
+    obj = client.get("/api/objects/5").json()
+    assert obj["gid"] == 5 and set(obj["artefact_probs"]) == set(CLASSES)
+    img = client.get("/api/objects/5/image.png", params={"stretch": "log", "size": 64})
+    assert img.status_code == 200 and img.content[:8] == b"\x89PNG\r\n\x1a\n"
+    sim = client.get("/api/objects/5/similar", params={"k": 5}).json()["items"]
+    assert len(sim) == 5 and 5 not in [s["gid"] for s in sim]
+    assert sim[0]["similarity"] >= sim[-1]["similarity"]
+    assert client.get("/api/objects/9999").status_code == 404
+    assert client.get("/api/objects/5/image.png", params={"stretch": "bad"}).status_code == 422
+
+
+def test_feedback_roundtrip(client):
+    assert client.put("/api/objects/7/feedback", json={"label": "interesting"}).status_code == 200
+    assert client.get("/api/objects/7").json()["feedback"] == "interesting"
+    assert client.put("/api/objects/7/feedback", json={"label": "nonsense"}).status_code == 422
+    client.put("/api/objects/7/feedback", json={"label": None})
+    assert client.get("/api/objects/7").json()["feedback"] is None
+
+
+def test_map(client):
+    r = client.get("/api/map").json()
+    assert len(r["gid"]) == len(r["x"]) == len(r["y"]) == len(r["pct"]) > 0
+    assert r["classes"] == list(CLASSES)
+
+
+def test_try_it(client):
+    base = client.post("/api/try", json={"gid": 3, "injection": "none"}).json()
+    arc = client.post("/api/try", json={"gid": 3, "injection": "arc", "strength": 80}).json()
+    assert base["image"].startswith("data:image/png;base64,")
+    assert 0 <= arc["anomaly_pct"] <= 100
+    assert len(arc["neighbours"]) == 8
+    assert set(arc["artefact_probs"]) == set(CLASSES)
+    assert client.post("/api/try", json={"injection": "laser"}).status_code == 422
+
+
+def test_insights_empty_ok(client):
+    r = client.get("/api/insights").json()
+    assert r == {"methods": [], "artefact_heads": []}
+
+
+def test_collect_insights_reads_eval_files(tmp_path):
+    d = tmp_path / "baselines" / "pca_knn"
+    d.mkdir(parents=True)
+    (d / "test_summary.json").write_text('{"anomaly_auroc": 0.66}')
+    pd.DataFrame({"label": ["arc"], "auroc": [0.7]}).to_csv(d / "test_per_type.csv", index=False)
+    pd.DataFrame({"lo": [2], "hi": [4], "n": [10], "recovered": [0.1], "label": ["arc"]}).to_csv(
+        d / "test_recovery.csv", index=False
+    )
+    r = collect_insights(tmp_path)
+    assert r["methods"][0]["name"] == "pca_knn"
+    assert r["methods"][0]["test"]["anomaly_auroc"] == 0.66
+
+
+def test_render_stretches_bounded():
+    stamp = np.random.default_rng(0).normal(0, 1, (64, 64)).astype(np.float32)
+    stamp[30:34, 30:34] += 500
+    for s in ("asinh", "linear", "log"):
+        v = normalise(stamp, s)
+        assert v.min() >= 0 and v.max() <= 1
+    assert render_png(stamp, size=128)[:4] == b"\x89PNG"
+
+
+def test_feedback_store_counts(tmp_path):
+    fb = FeedbackStore(tmp_path / "f.sqlite")
+    fb.set(1, "normal")
+    fb.set(2, "normal")
+    fb.set(2, "artefact")
+    assert fb.counts()["normal"] == 1 and fb.counts()["artefact"] == 1
+    assert fb.many([1, 2, 3]) == {1: "normal", 2: "artefact"}

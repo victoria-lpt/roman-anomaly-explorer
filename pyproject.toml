@@ -20,13 +20,24 @@ dependencies = [
     "scikit-learn>=1.10.0",
     "mlflow-skinny>=3.18.1",
     "torch>=2.5",
+    "fastapi>=0.167.0",
+    "uvicorn[standard]>=0.56.0",
+    "umap-learn>=0.6.0",
+    "pillow>=13.0.0",
 ]
 
 [project.scripts]
 romanwatch = "romanwatch.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "types-requests"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-PyYAML",
+    "types-requests",
+    "httpx>=0.29.0",
+]
 
 [build-system]
 requires = ["hatchling"]

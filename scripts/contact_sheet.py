@@ -17,7 +17,7 @@ from roman_explorer.config import load_config
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="docs/img/phase0_contact_sheet.png")
+    ap.add_argument("--out", default="artifacts/qa/contact_sheet.png")
     ap.add_argument("--per-type", type=int, default=8)
     args = ap.parse_args()
 
@@ -53,7 +53,7 @@ def main() -> None:
         axes[r, 0].text(
             -0.15, 0.5, t, transform=axes[r, 0].transAxes, ha="right", va="center", fontsize=9
         )
-    fig.suptitle("Phase 0 cutouts (64x64, asinh stretch)", fontsize=10)
+    fig.suptitle("Random cutouts (64x64, asinh stretch)", fontsize=10)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, dpi=80, bbox_inches="tight")
     print("wrote", args.out)

@@ -142,3 +142,43 @@ def test_get_raises_missing_without_retry(monkeypatch):
     with pytest.raises(ou.MissingInArchive):
         ou._get("https://example.invalid/x")
     assert len(calls) == 1
+
+
+def test_sample_exposures_prefix_stable():
+    small = sample_exposures(list(range(500)), 10, "H158", seed=3)
+    big = sample_exposures(list(range(500)), 50, "H158", seed=3)
+    assert big[:10] == small
+
+
+def test_stream_respects_rate_limit(monkeypatch):
+    import time
+
+    import roman_explorer.ingest.openuniverse as ou
+
+    payload = [b"x" * 65536] * 8  # 512 KiB
+
+    class R:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, chunk_size):
+            return iter(payload)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(ou.requests, "get", lambda url, **kw: R())
+    ou.set_rate_limit(1_048_576)  # 1 MiB/s -> 512 KiB takes ~0.5 s
+    try:
+        t0 = time.monotonic()
+        data = b"".join(ou._stream("https://example.invalid/x"))
+        elapsed = time.monotonic() - t0
+    finally:
+        ou.set_rate_limit(None)
+    assert len(data) == 8 * 65536
+    assert 0.4 < elapsed < 1.5

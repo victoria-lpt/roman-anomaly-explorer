@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface ScatterPoint {
   x: number;
@@ -33,7 +33,6 @@ export default function ScatterCanvas({
   flipY?: boolean;
   invertX?: boolean;
 }) {
-  const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(800);
   const [view, setView] = useState<View | null>(null);
@@ -51,9 +50,10 @@ export default function ScatterCanvas({
     return { x0, x1, y0, y1 };
   }, [points]);
 
-  useEffect(() => {
-    const el = wrap.current;
+  // Callback ref so the observer attaches whenever the wrapper mounts, not only on first render.
+  const observeWrap = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
+    setWidth(el.clientWidth);
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
@@ -144,7 +144,7 @@ export default function ScatterCanvas({
   };
 
   return (
-    <div ref={wrap} className="relative w-full select-none" style={{ height }}>
+    <div ref={observeWrap} className="relative w-full select-none" style={{ height }}>
       <canvas
         ref={canvas}
         style={{ width, height, cursor: drag.current ? "grabbing" : hovered.current ? "pointer" : "grab" }}

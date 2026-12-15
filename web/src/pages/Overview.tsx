@@ -48,7 +48,18 @@ export default function Overview() {
         <Stat
           label="Last ingest"
           value={d.latest_ingest ? timeAgo(d.latest_ingest) : "—"}
-          hint={`${totalFeedback} objects reviewed`}
+          hint={
+            totalFeedback ? (
+              <>
+                {fmtInt(totalFeedback)} reviewed ·{" "}
+                <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
+                  export CSV
+                </a>
+              </>
+            ) : (
+              "nothing reviewed yet"
+            )
+          }
         />
       </div>
 
@@ -59,10 +70,10 @@ export default function Overview() {
             See all →
           </Link>
         </div>
-        <TileGrid items={d.top_anomalies} />
+        <TileGrid items={d.top_anomalies} empty="No clean objects scored yet." />
       </section>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section className="panel p-5 lg:col-span-2">
           <h2 className="mb-1 font-semibold">Sky coverage</h2>
           <p className="mb-3 text-xs text-ink-500">One dot per exposure (RA increases to the left).</p>

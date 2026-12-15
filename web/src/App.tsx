@@ -9,9 +9,9 @@ import TryIt from "./pages/TryIt";
 const NAV = [
   { to: "/", label: "Overview", end: true },
   { to: "/anomalies", label: "Anomalies" },
-  { to: "/map", label: "Embedding map" },
+  { to: "/map", label: "Embedding map", short: "Map" },
   { to: "/try", label: "Try it" },
-  { to: "/insights", label: "Model insights" },
+  { to: "/insights", label: "Model insights", short: "Insights" },
 ];
 
 function Logo() {
@@ -28,26 +28,33 @@ export default function App() {
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-30 border-b border-space-700/60 bg-space-950/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
           <NavLink to="/" className="flex items-center gap-2.5">
             <Logo />
             <span className="text-[15px] font-semibold tracking-tight">Roman Watch</span>
           </NavLink>
-          <nav className="flex flex-1 gap-1 overflow-x-auto">
+          <nav className="-mx-2 flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-1 sm:gap-1">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                  `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
                     isActive
                       ? "bg-space-800 text-ink-100"
                       : "text-ink-500 hover:bg-space-850 hover:text-ink-300"
                   }`
                 }
               >
-                {n.label}
+                {"short" in n ? (
+                  <>
+                    <span className="sm:hidden">{n.short}</span>
+                    <span className="hidden sm:inline">{n.label}</span>
+                  </>
+                ) : (
+                  n.label
+                )}
               </NavLink>
             ))}
           </nav>

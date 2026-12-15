@@ -99,6 +99,7 @@ export default function ObjectPage() {
           </Link>
         </div>
         {sim.isPending && <Spinner />}
+        {sim.isError && <ErrorBox error={sim.error} />}
         {sim.isSuccess && <TileGrid items={sim.data.items} size={128} />}
       </section>
     </>

@@ -141,4 +141,5 @@ export const api = {
   tryIt: (body: { gid?: number; injection: Injection; strength: number; seed: number }) =>
     send<TryResult>("POST", "/api/try", body),
   insights: () => get<Insights>("/api/insights"),
+  feedbackCsvUrl: "/api/feedback.csv",
 };

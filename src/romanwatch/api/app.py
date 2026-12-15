@@ -225,6 +225,21 @@ def create_app(cfg: AppConfig) -> FastAPI:
         st.feedback.set(gid, req.label, st.meta.get("model", ""))
         return {"gid": gid, "feedback": req.label}
 
+    @app.get("/api/feedback.csv")
+    def feedback_csv() -> Response:
+        rows = st.feedback.all()
+        fb = pd.DataFrame(rows, columns=["gid", "label", "model", "updated_at"])
+        fb["updated_at"] = pd.to_datetime(fb["updated_at"], unit="s", utc=True).dt.strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        cols = ["gid", "ra", "dec", "kind", "snr", "anomaly_pct", "artefact_class", "exposure_id"]
+        out = fb.merge(st.cat[cols], on="gid", how="left")[cols + ["label", "model", "updated_at"]]
+        return Response(
+            out.to_csv(index=False, float_format="%.6g"),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="roman-watch-feedback.csv"'},
+        )
+
     @app.get("/api/map")
     def embedding_map() -> Response:
         m = st.cat.dropna(subset=["map_x"])

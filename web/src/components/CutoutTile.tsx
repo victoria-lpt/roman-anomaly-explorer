@@ -38,7 +38,18 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
   );
 }
 
-export function TileGrid({ items, size }: { items: ObjectSummary[]; size?: number }) {
+export function TileGrid({
+  items,
+  size,
+  empty = "Nothing to show.",
+}: {
+  items: ObjectSummary[];
+  size?: number;
+  empty?: string;
+}) {
+  if (!items.length) {
+    return <p className="panel px-5 py-8 text-center text-sm text-ink-500">{empty}</p>;
+  }
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
       {items.map((o) => (

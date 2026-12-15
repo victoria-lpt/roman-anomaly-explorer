@@ -15,7 +15,13 @@ export default function Anomalies() {
   const q = useInfiniteQuery({
     queryKey: ["anomalies", hideArtefacts, kind, minSnr],
     queryFn: ({ pageParam }) =>
-      api.anomalies({ limit: PAGE, offset: pageParam, hide_artefacts: hideArtefacts, kind, min_snr: minSnr }),
+      api.anomalies({
+        limit: PAGE,
+        offset: pageParam,
+        hide_artefacts: hideArtefacts,
+        kind,
+        min_snr: minSnr,
+      }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + p.items.length, 0);
@@ -71,7 +77,12 @@ export default function Anomalies() {
 
       {q.isPending && <Spinner />}
       {q.isError && <ErrorBox error={q.error} />}
-      {q.isSuccess && <TileGrid items={items} />}
+      {q.isSuccess && (
+        <TileGrid
+          items={items}
+          empty="No objects match these filters. Try a lower minimum S/N or another type."
+        />
+      )}
       {q.hasNextPage && (
         <div className="mt-8 flex justify-center">
           <button

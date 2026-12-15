@@ -124,6 +124,15 @@ def test_feedback_roundtrip(client):
     assert client.get("/api/objects/7").json()["feedback"] is None
 
 
+def test_feedback_csv(client):
+    client.put("/api/objects/5/feedback", json={"label": "artefact"})
+    r = client.get("/api/feedback.csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    lines = r.text.strip().splitlines()
+    assert lines[0].startswith("gid,ra,dec,kind") and lines[0].endswith("label,model,updated_at")
+    assert any(line.startswith("5,") and ",artefact," in line for line in lines[1:])
+
+
 def test_map(client):
     r = client.get("/api/map").json()
     assert len(r["gid"]) == len(r["x"]) == len(r["y"]) == len(r["pct"]) > 0

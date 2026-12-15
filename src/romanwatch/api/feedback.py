@@ -52,3 +52,9 @@ class FeedbackStore:
         with self._conn() as c:
             rows = c.execute("SELECT label, COUNT(*) FROM feedback GROUP BY label").fetchall()
         return {label: 0 for label in LABELS} | dict(rows)
+
+    def all(self) -> list[tuple[int, str, str, float]]:
+        """Every label as ``(gid, label, model, updated_at)``, newest first."""
+        with self._conn() as c:
+            q = "SELECT gid, label, model, updated_at FROM feedback ORDER BY updated_at DESC"
+            return c.execute(q).fetchall()

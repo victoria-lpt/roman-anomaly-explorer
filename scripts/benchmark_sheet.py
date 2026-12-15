@@ -18,7 +18,7 @@ from romanwatch.eval.benchmark import load_benchmark
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="val")
-    ap.add_argument("--out", default="docs/img/phase1_benchmark_examples.png")
+    ap.add_argument("--out", default="artifacts/qa/benchmark_examples.png")
     ap.add_argument("--per-label", type=int, default=7)
     args = ap.parse_args()
 

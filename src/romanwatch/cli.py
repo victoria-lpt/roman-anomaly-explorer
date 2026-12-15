@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("serve", help="run the web app (API + built frontend)")
     p.add_argument("--catalog", required=True, help="catalog name under data/catalog/")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=8790)
     p.set_defaults(func=_serve)
 
     args = parser.parse_args(argv)

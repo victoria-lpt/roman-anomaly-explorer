@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-space-950: #05070d;
+  --color-space-900: #0a0e1a;
+  --color-space-850: #0e1324;
+  --color-space-800: #131a2e;
+  --color-space-700: #1d2540;
+  --color-space-600: #2a3456;
+  --color-ink-100: #e8ebf4;
+  --color-ink-300: #b4bbcf;
+  --color-ink-500: #7d869f;
+  --color-gold-400: #f5b544;
+  --color-gold-300: #f8cb75;
+  --color-cyan-400: #5ad1e6;
+  --color-rose-400: #f0718a;
+  --color-lime-400: #a3e06b;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-space-950 text-ink-100 font-sans antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgb(90 209 230 / 0.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(245 181 68 / 0.06), transparent 60%);
+  background-attachment: fixed;
+}
+
+.panel {
+  @apply rounded-2xl border border-space-700/70 bg-space-900/80 backdrop-blur-sm;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-space-700;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

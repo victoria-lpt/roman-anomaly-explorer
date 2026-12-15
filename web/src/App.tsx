@@ -1,0 +1,73 @@
+import { NavLink, Route, Routes } from "react-router-dom";
+import Anomalies from "./pages/Anomalies";
+import Insights from "./pages/Insights";
+import MapPage from "./pages/MapPage";
+import ObjectPage from "./pages/ObjectPage";
+import Overview from "./pages/Overview";
+import TryIt from "./pages/TryIt";
+
+const NAV = [
+  { to: "/", label: "Overview", end: true },
+  { to: "/anomalies", label: "Anomalies" },
+  { to: "/map", label: "Embedding map" },
+  { to: "/try", label: "Try it" },
+  { to: "/insights", label: "Model insights" },
+];
+
+function Logo() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
+      <circle cx="16" cy="16" r="15" fill="#0b0f1c" stroke="#1d2540" />
+      <circle cx="16" cy="16" r="4.5" fill="#f5b544" />
+      <circle cx="16" cy="16" r="10" fill="none" stroke="#5ad1e6" strokeWidth="1.4" strokeDasharray="2.5 3" />
+    </svg>
+  );
+}
+
+export default function App() {
+  return (
+    <div className="flex min-h-full flex-col">
+      <header className="sticky top-0 z-30 border-b border-space-700/60 bg-space-950/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 py-3">
+          <NavLink to="/" className="flex items-center gap-2.5">
+            <Logo />
+            <span className="text-[15px] font-semibold tracking-tight">Roman Watch</span>
+          </NavLink>
+          <nav className="flex flex-1 gap-1 overflow-x-auto">
+            {NAV.map((n) => (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.end}
+                className={({ isActive }) =>
+                  `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                    isActive
+                      ? "bg-space-800 text-ink-100"
+                      : "text-ink-500 hover:bg-space-850 hover:text-ink-300"
+                  }`
+                }
+              >
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-8">
+        <Routes>
+          <Route path="/" element={<Overview />} />
+          <Route path="/anomalies" element={<Anomalies />} />
+          <Route path="/object/:gid" element={<ObjectPage />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/try" element={<TryIt />} />
+          <Route path="/insights" element={<Insights />} />
+          <Route path="*" element={<p className="text-ink-500">Page not found.</p>} />
+        </Routes>
+      </main>
+      <footer className="border-t border-space-800 py-5 text-center text-xs text-ink-500">
+        Simulated Roman Wide-Area Survey (OpenUniverse 2024). Rankings are suggestions for a closer
+        look, not discoveries.
+      </footer>
+    </div>
+  );
+}

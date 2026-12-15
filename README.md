@@ -30,8 +30,26 @@ Images are streamed and discarded after cutting, so disk use stays small (about 
    object never appears on both sides.
 3. **Benchmark** — known anomalies and artefacts are injected into held-out cutouts at a range
    of strengths, so every method can be scored on how many it finds.
-4. **Scoring** — PCA + Isolation Forest and PCA + nearest-neighbour baselines today; a
-   self-supervised CNN encoder next.
+4. **Encoder** — a small CNN trained with SimCLR on the cutouts themselves (no labels), using
+   augmentations limited to what the telescope could change: rotation, position, depth, seeing
+   and brightness. An object's anomaly score is its distance to the nearest ordinary objects in
+   the learned embedding space.
+5. **Artefacts** — a small classifier on the embeddings flags cosmic rays, trails, hot columns
+   and diffraction spikes so they can be hidden from the ranking.
+
+## Web app
+
+```bash
+uv run romanwatch build-catalog --ckpt artifacts/encoder/<run>/encoder.pt \
+    --head artifacts/artefact_head/<run>/head.pt
+(cd web && npm install && npm run build)
+uv run romanwatch serve --catalog <run>          # http://127.0.0.1:8790
+```
+
+Browse the most unusual objects, open any object to see similar ones and give feedback, explore
+the embedding map, add arcs, mergers or trails to a real cutout and watch the score change live,
+and compare models on the benchmark. For frontend development run `npm run dev` in `web/`
+alongside `serve`.
 
 ## Limitation
 

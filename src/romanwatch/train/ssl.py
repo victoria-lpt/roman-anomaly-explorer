@@ -30,7 +30,11 @@ class SSLConfig:
     warmup_epochs: int = 2
     samples_per_epoch: int | None = None  # None = full training set each epoch
     seed: int = 0
-    threads: int = 12
+    # 8 = physical cores on the dev laptop; hyperthreads slow conv training down.
+    threads: int = 8
+    # bfloat16 autocast + channels_last: ~3x faster on CPUs with AVX-512 BF16.
+    # The contrastive loss itself is always computed in float32.
+    bf16: bool = True
 
 
 def nt_xent(z1: torch.Tensor, z2: torch.Tensor, temperature: float) -> torch.Tensor:
@@ -95,7 +99,7 @@ def train_ssl(
     rng = np.random.default_rng(cfg.seed)
     augment = AUGMENTATIONS[cfg.augment]
 
-    encoder = Encoder()
+    encoder = Encoder().to(memory_format=torch.channels_last)
     head = ProjectionHead(encoder.dim)
     params = list(encoder.parameters()) + list(head.parameters())
     opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
@@ -118,9 +122,11 @@ def train_ssl(
             x = data[order[b * cfg.batch_size : (b + 1) * cfg.batch_size]].float()[:, None]
             for group in opt.param_groups:
                 group["lr"] = lr_at(step, total, warmup, cfg.lr)
-            loss = nt_xent(
-                head(encoder(augment(x, g))), head(encoder(augment(x, g))), cfg.temperature
-            )
+            v1 = augment(x, g).contiguous(memory_format=torch.channels_last)
+            v2 = augment(x, g).contiguous(memory_format=torch.channels_last)
+            with torch.autocast("cpu", dtype=torch.bfloat16, enabled=cfg.bf16):
+                z1, z2 = head(encoder(v1)), head(encoder(v2))
+            loss = nt_xent(z1.float(), z2.float(), cfg.temperature)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()

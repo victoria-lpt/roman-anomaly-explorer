@@ -143,6 +143,7 @@ def _train_encoder(args: argparse.Namespace) -> None:
         samples_per_epoch=args.samples_per_epoch,
         seed=args.seed,
         threads=args.threads,
+        bf16=not args.no_bf16,
     )
     name = args.run_name or f"simclr_{args.augment}_s{args.seed}"
     out_dir = REPO_ROOT / "artifacts" / "encoder" / name
@@ -294,7 +295,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--samples-per-epoch", type=int, default=None)
     p.add_argument("--max-train", type=int, default=None, help="cap training set (smoke tests)")
-    p.add_argument("--threads", type=int, default=12)
+    p.add_argument("--threads", type=int, default=8)
+    p.add_argument("--no-bf16", action="store_true", help="train in float32")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-name", default=None)
     p.set_defaults(func=_train_encoder)

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { TileGrid } from "../components/CutoutTile";
+import MonitorPanel from "../components/MonitorPanel";
 import ScatterCanvas, { type ScatterPoint } from "../components/ScatterCanvas";
 import { ErrorBox, PageHeader, Spinner, Stat } from "../components/ui";
 import { api, type ArtefactClass, type Overview as OverviewData } from "../lib/api";
@@ -77,6 +78,8 @@ export default function Overview() {
           }
         />
       </div>
+
+      <MonitorPanel />
 
       <section className="mt-8">
         <div className="mb-3 flex items-baseline justify-between">

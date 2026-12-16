@@ -22,10 +22,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from romanwatch.api.feedback import LABELS, FeedbackStore
+from romanwatch.api.monitor_jobs import MAX_IMAGES, MonitorJobs, MonitorSettings
 from romanwatch.api.render import STRETCHES, render_png
 from romanwatch.catalog import CatalogPaths, load_head
 from romanwatch.data.dataset import CutoutStore
 from romanwatch.eval.knn import KNNScorer, l2_normalise
+from romanwatch.monitor.previews import preview_paths, read_preview_meta
 from romanwatch.synth import inject
 from romanwatch.train.artefact_head import CLASSES, predict_proba
 from romanwatch.train.ssl import embed, load_encoder
@@ -46,6 +48,8 @@ class AppConfig:
     feedback_db: Path
     frontend_dir: Path | None = None
     head_encoder_ckpt: Path | None = None  # encoder the artefact head was trained on
+    monitor: MonitorSettings | None = None  # enables check/fetch buttons (real catalogs)
+    preview_dir: Path | None = None  # downsampled full detector images (real catalogs)
 
 
 class TryRequest(BaseModel):
@@ -53,6 +57,10 @@ class TryRequest(BaseModel):
     injection: Injection = "none"
     strength: float = Field(10.0, ge=0.0, le=200.0)
     seed: int = 0
+
+
+class FetchRequest(BaseModel):
+    images: int = Field(3, ge=1, le=MAX_IMAGES)
 
 
 class FeedbackRequest(BaseModel):
@@ -182,6 +190,103 @@ def create_app(cfg: AppConfig) -> FastAPI:
     def png(gid: int, stretch: str, size: int) -> bytes:
         return render_png(st.store.stamps([gid])[0], stretch, size)
 
+    def reload_catalog() -> None:
+        fresh = State(cfg)  # build fully, then swap, so requests never see a half-loaded state
+        st.__dict__ = fresh.__dict__
+        png.cache_clear()
+
+    monitor = MonitorJobs(cfg.monitor, reload_catalog) if cfg.monitor else None
+
+    def need_monitor() -> MonitorJobs:
+        if monitor is None:
+            raise HTTPException(404, "monitor is only available for the real-data catalog")
+        return monitor
+
+    def preview_meta(exposure_id: str) -> dict | None:
+        return read_preview_meta(cfg.preview_dir, exposure_id) if cfg.preview_dir else None
+
+    def exposure_rows(exposure_id: str) -> pd.DataFrame:
+        rows = st.cat[st.cat["exposure_id"] == exposure_id]
+        if rows.empty:
+            raise HTTPException(404, f"image {exposure_id} not found")
+        return rows
+
+    @app.get("/api/exposures")
+    def exposures() -> dict:
+        cat = st.cat
+        cols = {"n": ("gid", "size"), "top_pct": ("anomaly_pct", "max")}
+        for c in ("program", "detector", "run_id", "ingested_at"):
+            if c in cat:
+                cols[c] = (c, "first")
+        g = cat.groupby("exposure_id").agg(**cols).reset_index()
+        if "ingested_at" in g:
+            g = g.sort_values(["ingested_at", "exposure_id"], ascending=[False, True])
+        items = []
+        for r in g.to_dict(orient="records"):
+            r["n"] = int(r["n"])
+            r["n_top1"] = int(
+                ((cat["exposure_id"] == r["exposure_id"]) & (cat["anomaly_pct"] >= 99)).sum()
+            )
+            r["preview"] = preview_meta(str(r["exposure_id"]))
+            items.append({k: (int(v) if isinstance(v, np.integer) else v) for k, v in r.items()})
+        return {"items": items}
+
+    @app.get("/api/exposures/{exposure_id}")
+    def exposure(exposure_id: str) -> dict:
+        rows = exposure_rows(exposure_id)
+        first = rows.iloc[0]
+        return {
+            "exposure_id": exposure_id,
+            "program": str(first.get("program", "")),
+            "detector": str(first.get("detector", "")),
+            "run_id": int(first["run_id"]) if "run_id" in rows else None,
+            "ingested_at": str(first.get("ingested_at", "")),
+            "preview": preview_meta(exposure_id),
+            "objects": {
+                "gid": rows["gid"].astype(int).tolist(),
+                "x": rows["x"].round(1).tolist(),
+                "y": rows["y"].round(1).tolist(),
+                "pct": rows["anomaly_pct"].round(2).tolist(),
+            },
+        }
+
+    @app.get("/api/exposures/{exposure_id}/preview.jpg")
+    def exposure_preview(exposure_id: str) -> FileResponse:
+        exposure_rows(exposure_id)  # only images in the catalog, never arbitrary paths
+        if cfg.preview_dir is None or preview_meta(exposure_id) is None:
+            raise HTTPException(404, "no preview for this image")
+        jpg, _ = preview_paths(cfg.preview_dir, exposure_id)
+        return FileResponse(
+            jpg, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"}
+        )
+
+    @app.get("/api/monitor")
+    def monitor_status() -> dict:
+        if monitor is None:
+            return {"enabled": False}
+        return {
+            "enabled": True,
+            "max_mbps": monitor.settings.max_mbps,
+            "last_download": monitor.last_download(),
+            "last_check": monitor._last_check,
+            "job": monitor.job.__dict__,
+        }
+
+    @app.post("/api/monitor/check")
+    def monitor_check() -> dict:
+        try:
+            return need_monitor().check(force=True)
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(502, f"MAST query failed: {e}") from e
+
+    @app.post("/api/monitor/fetch", status_code=202)
+    def monitor_fetch(req: FetchRequest) -> dict:
+        if not need_monitor().start_fetch(req.images):
+            raise HTTPException(409, "a fetch is already running")
+        return {"started": True, "images": req.images}
+
     @app.get("/api/overview")
     def overview() -> dict:
         cat = st.cat
@@ -249,6 +354,7 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "split": r["split"],
             "truth_type": r["truth_type"],
             "in_domain": bool(r["in_domain"]) if "in_domain" in r.index else None,
+            "has_preview": preview_meta(str(r["exposure_id"])) is not None,
             "sim_distance": round(float(r["sim_distance"]), 4)
             if "sim_distance" in r.index
             else None,

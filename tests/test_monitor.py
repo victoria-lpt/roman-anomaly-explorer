@@ -68,7 +68,13 @@ def test_read_and_process_real_image(fake_cal, tmp_path):
     assert real.sci.shape == (512, 512) and real.bad[:, 300].all() and real.filter == "F158"
     cfg = load_config()
     out = tmp_path / "cutouts"
-    n = process_image(_img("fake"), real, cfg, out, run_id=1, ingested_at="2026-12-16T10:00:00")
+    prev = tmp_path / "previews"
+    n = process_image(
+        _img("fake"), real, cfg, out, run_id=1, ingested_at="2026-12-16T10:00:00", previews=prev
+    )
+    meta = json.loads((prev / "fake.json").read_text())
+    assert meta["src_shape"] == [512, 512] and meta["source"] == "own"
+    assert (prev / "fake.jpg").stat().st_size > 1000
     # the source on the bad band is dropped; the band itself is not detected
     assert n == 3
     idx = pd.read_parquet(out / "run00001_fake.parquet")
@@ -84,7 +90,7 @@ def test_run_monitor_bookkeeping(tmp_path, monkeypatch):
     monkeypatch.setattr(monitor_run, "query_new", lambda since, optical_element: ims)
     fetched = []
 
-    def fake_download(im, cfg, run_id, ingested_at, seed=0):
+    def fake_download(im, cfg, run_id, ingested_at, seed=0, on_bytes=None):
         fetched.append(im.name)
         return 10
 
@@ -191,3 +197,116 @@ def test_inpaint_fills_holes():
     img[bad] = 1e4
     out = inpaint(img, bad)
     assert np.allclose(out, 5)
+
+
+def test_check_and_fetch_buttons(tmp_path, monkeypatch):
+    import time as _time
+
+    from romanwatch.api import monitor_jobs
+    from romanwatch.api.monitor_jobs import MonitorSettings
+    from romanwatch.monitor.run import rebuild_catalog
+
+    torch.manual_seed(0)
+    cfg = load_config().model_copy(update={"data_dir": tmp_path})
+    sim_cut = tmp_path / "sim"
+    _make_shards(sim_cut)
+    store = CutoutStore(sim_cut)
+    split = pd.Series(np.where(store.index["healpix"] == 0, "train", "test"))
+    encoder = Encoder().eval()
+    artifacts = tmp_path / "artifacts"
+    (artifacts / "encoder" / "toy").mkdir(parents=True)
+    torch.save(
+        {"encoder": encoder.state_dict(), "epoch": 0, "config": {}},
+        artifacts / "encoder" / "toy" / "encoder.pt",
+    )
+    build_catalog(
+        store, split, encoder, tmp_path / "catalog" / "toy", model_name="toy", n_bank=50, n_map=100
+    )
+
+    def write_real(name, run_id, s):
+        idx = store.index[store.index["exposure_id"] == f"H158_{s}_1"].copy()
+        stamps = store.stamps(idx["gid"].to_numpy()).astype(np.float16)
+        idx = idx.drop(columns=["gid", "shard", "kind"]).assign(
+            exposure_id=name,
+            truth_type="none",
+            program="1006",
+            detector="WFI01",
+            start_time="2026-11-01",
+            filedate="2026-12-15",
+            run_id=run_id,
+            ingested_at=f"2026-12-1{run_id}T00:00:00",
+        )
+        write_shard(real_cutout_dir(cfg), f"run{run_id:05d}_{name}", stamps, idx)
+        return len(idx)
+
+    first = "r0100601001001005001_0001_wfi01_f158"
+    write_real(first, 1, 0)
+    MonitorState(
+        watermark="2026-12-15",
+        processed=[first],
+        runs=[{"run_id": 1, "at": "2026-12-11T00:00:00", "processed": [first], "cutouts": 60}],
+    ).save(cfg)
+    rebuild_catalog(cfg, "toy", artifacts)
+    from romanwatch.monitor.previews import write_preview
+
+    write_preview(tmp_path / "previews", first, np.random.default_rng(0).normal(size=(256, 256)))
+
+    second = "r0100901001001005001_0002_wfi07_f158"
+    ims = [_img(first), _img(second, "1009")]
+    monkeypatch.setattr(monitor_jobs, "query_new", lambda since, optical_element: ims)
+    monkeypatch.setattr(monitor_run, "query_new", lambda since, optical_element: ims)
+
+    def fake_download(im, cfg, run_id, ingested_at, seed=0, on_bytes=None):
+        if on_bytes:
+            on_bytes(100, 200)
+        return write_real(im.name, run_id, 1)
+
+    monkeypatch.setattr(monitor_run, "download_and_process", fake_download)
+
+    out = tmp_path / "catalog" / "real"
+    client = TestClient(
+        create_app(
+            AppConfig(
+                catalog_dir=out,
+                cutout_dir=real_cutout_dir(cfg),
+                encoder_ckpt=artifacts / "encoder" / "toy" / "encoder.pt",
+                head_ckpt=None,
+                artifacts_dir=artifacts,
+                feedback_db=tmp_path / "fb.sqlite",
+                monitor=MonitorSettings(cfg, "toy", None, artifacts),
+                preview_dir=tmp_path / "previews",
+            )
+        )
+    )
+    exps = client.get("/api/exposures").json()["items"]
+    assert [e["exposure_id"] for e in exps] == [first] and exps[0]["preview"]["width"] == 256
+    detail = client.get(f"/api/exposures/{first}").json()
+    assert len(detail["objects"]["gid"]) == 60 and detail["program"] == "1006"
+    jpg = client.get(f"/api/exposures/{first}/preview.jpg")
+    assert jpg.status_code == 200 and jpg.headers["content-type"] == "image/jpeg"
+    assert client.get("/api/exposures/nope/preview.jpg").status_code == 404
+    assert client.get("/api/exposures/..%2F..%2Fstate/preview.jpg").status_code == 404
+    assert client.get("/api/objects/3").json()["has_preview"] is True
+
+    st = client.get("/api/monitor").json()
+    assert st["enabled"] and st["job"]["state"] == "idle"
+    assert st["last_download"]["images"] == [
+        {"name": first, "program": "1006", "detector": "WFI01"}
+    ]
+    check = client.post("/api/monitor/check").json()
+    assert check["available"] == 2 and check["new"] == 1
+
+    assert client.post("/api/monitor/fetch", json={"images": 9}).status_code == 422
+    assert client.post("/api/monitor/fetch", json={"images": 2}).status_code == 202
+    for _ in range(300):
+        job = client.get("/api/monitor").json()["job"]
+        if job["state"] != "running":
+            break
+        _time.sleep(0.1)
+    assert job["state"] == "done", job
+    st = client.get("/api/monitor").json()
+    assert st["last_download"]["run_id"] == 2
+    assert st["last_download"]["images"][0]["program"] == "1009"
+    ov = client.get("/api/overview").json()
+    assert ov["n_objects"] == 120 and ov["last_run"]["run_id"] == 2
+    assert client.get("/api/anomalies", params={"new_only": True}).json()["total"] == 60

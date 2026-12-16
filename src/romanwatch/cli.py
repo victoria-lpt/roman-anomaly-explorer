@@ -286,13 +286,18 @@ def _build_catalog(args: argparse.Namespace) -> None:
 
 
 def _monitor(args: argparse.Namespace) -> None:
-    from romanwatch.catalog import load_head
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.monitor.catalog import build_real_catalog
-    from romanwatch.monitor.run import real_cutout_dir, run_monitor
-    from romanwatch.train.ssl import load_encoder
+    from romanwatch.monitor.run import (
+        backfill_previews,
+        real_cutout_dir,
+        rebuild_catalog,
+        run_monitor,
+    )
 
     cfg = load_config(args.config)
+    if args.backfill_previews:
+        names = backfill_previews(cfg, args.max_mbps or None)
+        print(f"fetched {len(names)} previews from MAST")
+        return
     summary = run_monitor(
         cfg,
         n_images=args.images,
@@ -313,24 +318,7 @@ def _monitor(args: argparse.Namespace) -> None:
     if not (summary["processed"] or args.rebuild) or not any(cut_dir.glob("*.parquet")):
         return
 
-    sim_dir = cfg.data_path / "catalog" / args.sim_catalog
-    meta = json.loads((sim_dir / "meta.json").read_text())
-    enc_root = REPO_ROOT / "artifacts" / "encoder"
-    encoder = load_encoder(enc_root / meta["model"] / "encoder.pt")
-    head = head_encoder = None
-    if meta.get("head_model"):
-        head_encoder = load_encoder(enc_root / meta["head_model"] / "encoder.pt")
-        head_path = REPO_ROOT / "artifacts" / "artefact_head" / meta["head_model"] / "head.pt"
-        head = load_head(head_path, head_encoder.dim)
-    cat = build_real_catalog(
-        CutoutStore(cut_dir),
-        sim_dir,
-        cfg.data_path / "catalog" / "real",
-        encoder,
-        head=head,
-        head_encoder=head_encoder,
-        cutout_dir=cut_dir,
-    )
+    cat = rebuild_catalog(cfg, args.sim_catalog)
     print(f"catalog real: {len(cat):,} objects from {cat['exposure_id'].nunique()} images")
 
 
@@ -338,6 +326,7 @@ def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
     from romanwatch.api.app import AppConfig, create_app
+    from romanwatch.api.monitor_jobs import MonitorSettings
 
     cfg = load_config(args.config)
     cat_dir = cfg.data_path / "catalog" / args.catalog
@@ -352,6 +341,14 @@ def _serve(args: argparse.Namespace) -> None:
             encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
             head_ckpt=head if head.exists() else None,
             head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
+            preview_dir=(
+                cfg.data_path / "real" / "previews" if meta.get("source") == "real" else None
+            ),
+            monitor=(
+                MonitorSettings(cfg, meta.get("sim_catalog") or "final", args.max_mbps or None)
+                if meta.get("source") == "real"
+                else None
+            ),
             artifacts_dir=REPO_ROOT / "artifacts",
             feedback_db=cat_dir / "feedback.sqlite",  # ids are per catalog
             frontend_dir=REPO_ROOT / "web" / "dist",
@@ -439,12 +436,20 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--dry-run", action="store_true", help="only list what would be fetched")
     p.add_argument("--rebuild", action="store_true", help="rebuild the catalog even if nothing new")
     p.add_argument("--sim-catalog", default="final", help="catalog whose models to use")
+    p.add_argument(
+        "--backfill-previews",
+        action="store_true",
+        help="fetch MAST previews (~3 MB each) for images processed before previews existed",
+    )
     p.set_defaults(func=_monitor)
 
     p = sub.add_parser("serve", help="run the web app (API + built frontend)")
     p.add_argument("--catalog", required=True, help="catalog name under data/catalog/")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
+    p.add_argument(
+        "--max-mbps", type=float, default=4.0, help="download cap for the Fetch button (0 = none)"
+    )
     p.set_defaults(func=_serve)
 
     args = parser.parse_args(argv)

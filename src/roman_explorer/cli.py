@@ -285,6 +285,55 @@ def _build_catalog(args: argparse.Namespace) -> None:
     print(f"catalog {name}: {len(cat):,} objects")
 
 
+def _monitor(args: argparse.Namespace) -> None:
+    from roman_explorer.catalog import load_head
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.monitor.catalog import build_real_catalog
+    from roman_explorer.monitor.run import real_cutout_dir, run_monitor
+    from roman_explorer.train.ssl import load_encoder
+
+    cfg = load_config(args.config)
+    summary = run_monitor(
+        cfg,
+        n_images=args.images,
+        max_mbps=args.max_mbps,
+        since=args.since,
+        dry_run=args.dry_run,
+    )
+    print(
+        f"run {summary['run_id']}: {summary['available']} images since {summary['since']}, "
+        f"{summary['new']} new, processed {len(summary['processed'])}, "
+        f"{summary['cutouts']} cutouts"
+    )
+    if args.dry_run:
+        for name in summary["chosen"]:
+            print("  would fetch", name)
+        return
+    cut_dir = real_cutout_dir(cfg)
+    if not (summary["processed"] or args.rebuild) or not any(cut_dir.glob("*.parquet")):
+        return
+
+    sim_dir = cfg.data_path / "catalog" / args.sim_catalog
+    meta = json.loads((sim_dir / "meta.json").read_text())
+    enc_root = REPO_ROOT / "artifacts" / "encoder"
+    encoder = load_encoder(enc_root / meta["model"] / "encoder.pt")
+    head = head_encoder = None
+    if meta.get("head_model"):
+        head_encoder = load_encoder(enc_root / meta["head_model"] / "encoder.pt")
+        head_path = REPO_ROOT / "artifacts" / "artefact_head" / meta["head_model"] / "head.pt"
+        head = load_head(head_path, head_encoder.dim)
+    cat = build_real_catalog(
+        CutoutStore(cut_dir),
+        sim_dir,
+        cfg.data_path / "catalog" / "real",
+        encoder,
+        head=head,
+        head_encoder=head_encoder,
+        cutout_dir=cut_dir,
+    )
+    print(f"catalog real: {len(cat):,} objects from {cat['exposure_id'].nunique()} images")
+
+
 def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -299,12 +348,12 @@ def _serve(args: argparse.Namespace) -> None:
     app = create_app(
         AppConfig(
             catalog_dir=cat_dir,
-            cutout_dir=cfg.cutout_dir,
+            cutout_dir=Path(meta["cutout_dir"]) if meta.get("cutout_dir") else cfg.cutout_dir,
             encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
             head_ckpt=head if head.exists() else None,
             head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
             artifacts_dir=REPO_ROOT / "artifacts",
-            feedback_db=cfg.data_path / "feedback.sqlite",
+            feedback_db=cat_dir / "feedback.sqlite",  # ids are per catalog
             frontend_dir=REPO_ROOT / "web" / "dist",
         )
     )
@@ -382,6 +431,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--name", default=None, help="catalog name (default: encoder run name)")
     p.add_argument("--n-map", type=int, default=40000, help="points on the embedding map")
     p.set_defaults(func=_build_catalog)
+
+    p = sub.add_parser("monitor", help="fetch a few new real Roman images from MAST and score them")
+    p.add_argument("--images", type=int, default=3, help="max images to download (~200 MB each)")
+    p.add_argument("--max-mbps", type=float, default=4.0, help="download cap in Mbit/s (0 = none)")
+    p.add_argument("--since", default=None, help="ISO date; default: last run (or 7 days ago)")
+    p.add_argument("--dry-run", action="store_true", help="only list what would be fetched")
+    p.add_argument("--rebuild", action="store_true", help="rebuild the catalog even if nothing new")
+    p.add_argument("--sim-catalog", default="final", help="catalog whose models to use")
+    p.set_defaults(func=_monitor)
 
     p = sub.add_parser("serve", help="run the web app (API + built frontend)")
     p.add_argument("--catalog", required=True, help="catalog name under data/catalog/")

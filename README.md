@@ -67,9 +67,28 @@ development run `npm run dev` in `web/` alongside `serve`.
 
 ![Try it: add an arc to a real galaxy and watch the score change](assets/try.jpg)
 
+## Real Roman images
+
+Roman's first public images are in [MAST](https://roman-docs.stsci.edu/data-handbook/accessing-wfi-data/the-roman-archive-in-mast/).
+The monitor checks for new calibrated F158 detector images, fetches a few per run (about
+200 MB each, bandwidth-capped), cuts and scores them with the same models, and deletes the
+images afterwards.
+
+```bash
+uv run roman-explorer monitor --dry-run          # what's new, without downloading
+uv run roman-explorer monitor --images 3         # fetch and score up to 3 new images
+uv run roman-explorer serve --catalog real       # browse them; "New since last run" filter
+```
+
+New objects are compared with every real object seen so far. The app also tracks drift: the
+share of real objects unlike anything in the simulated training data. The artefact classifier,
+trained on simulated artefacts, does not transfer to real images, so nothing is hidden as an
+artefact there.
+
 ## Limitation
 
-Trained and evaluated on simulated images; real Roman data may look different.
+Trained and evaluated on simulated images. On the first real images about half the objects
+fall outside what the models saw in training, mostly in crowded star fields.
 
 ## Development
 

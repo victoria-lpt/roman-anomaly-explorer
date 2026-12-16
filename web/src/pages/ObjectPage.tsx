@@ -61,6 +61,11 @@ export default function ObjectPage() {
               <PctBadge pct={o.anomaly_pct} />
               <ArtefactBadge cls={o.artefact_class} prob={o.artefact_prob} />
             </div>
+            {o.in_domain === false && (
+              <p className="mt-2 text-sm text-gold-400">
+                Unlike anything in the simulated training data, so treat the model's view with care.
+              </p>
+            )}
             <p className="mt-2 text-sm text-ink-500">
               More unusual than {Math.min(o.anomaly_pct, 99.99).toFixed(2)}% of all ingested objects.
             </p>
@@ -78,14 +83,20 @@ export default function ObjectPage() {
               <Row k="Ellipticity" v={o.ellipticity.toFixed(2)} />
               <Row k="Exposure" v={<span className="font-mono text-xs">{o.exposure_id}</span>} />
               <Row k="Detector position" v={`${o.x.toFixed(0)}, ${o.y.toFixed(0)}`} />
-              <Row k="Simulation truth" v={o.truth_type} />
+              {o.split !== "real" && <Row k="Simulation truth" v={o.truth_type} />}
             </div>
             <div className="panel p-5">
               <div className="mb-3 text-xs uppercase tracking-wider text-ink-500">Artefact classifier</div>
               {o.artefact_probs ? <ProbBars probs={o.artefact_probs} /> : <p className="text-sm text-ink-500">Not loaded.</p>}
+              {o.split === "real" && o.artefact_probs && (
+                <p className="mt-3 text-xs text-ink-500">
+                  Trained on simulated artefacts; not reliable on real images yet.
+                </p>
+              )}
               <div className="mt-5 text-xs text-ink-500">
                 Anomaly score <span className="num text-ink-300">{o.anomaly_score.toFixed(4)}</span>{" "}
-                (mean cosine distance to 10 nearest training objects)
+                (mean cosine distance to the 10 nearest {o.split === "real" ? "real" : "training"}{" "}
+                objects)
               </div>
             </div>
           </div>

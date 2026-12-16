@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { TileGrid } from "../components/CutoutTile";
 import ScatterCanvas, { type ScatterPoint } from "../components/ScatterCanvas";
 import { ErrorBox, PageHeader, Spinner, Stat } from "../components/ui";
-import { api, type ArtefactClass } from "../lib/api";
+import { api, type ArtefactClass, type Overview as OverviewData } from "../lib/api";
 import { ARTEFACT_COLOR, ARTEFACT_LABEL, fmtInt, methodLabel, shortModel, timeAgo } from "../lib/format";
 
 export default function Overview() {
@@ -35,11 +35,15 @@ export default function Overview() {
     <>
       <PageHeader
         title="Overview"
-        subtitle="Every detected source in the ingested Roman images, scored by how unusual it looks to a self-supervised encoder."
+        subtitle={
+          d.source === "real"
+            ? "Sources in real Roman images fetched from MAST, scored by how unusual they look compared with everything seen so far."
+            : "Every detected source in the ingested Roman images, scored by how unusual it looks to a self-supervised encoder."
+        }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Objects" value={fmtInt(d.n_objects)} hint="64×64 cutouts" />
-        <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint="Roman WFI detectors, H158" />
+        <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint={`Roman WFI detectors, ${d.source === "real" ? "F158" : "H158 (simulated)"}`} />
         <Stat
           label="Model"
           value={<span className="text-lg">{d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model)}</span>}
@@ -50,19 +54,26 @@ export default function Overview() {
           }
         />
         <Stat
-          label="Last ingest"
+          label={d.last_run ? "Last run" : "Last ingest"}
           value={d.latest_ingest ? timeAgo(d.latest_ingest) : "—"}
           hint={
-            totalFeedback ? (
-              <>
-                {fmtInt(totalFeedback)} reviewed ·{" "}
-                <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
-                  export CSV
-                </a>
-              </>
-            ) : (
-              "nothing reviewed yet"
-            )
+            <>
+              {d.last_run && (
+                <Link to="/anomalies" className="mb-0.5 block text-cyan-400 hover:underline">
+                  {fmtInt(d.last_run.n_objects)} new objects from {d.last_run.n_images} images
+                </Link>
+              )}
+              {totalFeedback ? (
+                <>
+                  {fmtInt(totalFeedback)} reviewed ·{" "}
+                  <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
+                    export CSV
+                  </a>
+                </>
+              ) : (
+                "nothing reviewed yet"
+              )}
+            </>
           }
         />
       </div>
@@ -102,6 +113,9 @@ export default function Overview() {
             )}
           </div>
         </section>
+        {d.domain ? (
+          <DriftPanel domain={d.domain} runs={d.domain_by_run ?? []} />
+        ) : (
         <section className="panel p-5">
           <h2 className="mb-4 font-semibold">Flagged as instrument artefacts</h2>
           <div className="space-y-3">
@@ -126,7 +140,49 @@ export default function Overview() {
             detector problems.
           </p>
         </section>
+        )}
       </div>
     </>
+  );
+}
+
+function DriftPanel({
+  domain,
+  runs,
+}: {
+  domain: NonNullable<OverviewData["domain"]>;
+  runs: NonNullable<OverviewData["domain_by_run"]>;
+}) {
+  const out = 1 - domain.in_domain_share;
+  return (
+    <section className="panel p-5">
+      <h2 className="mb-1 font-semibold">Drift from training data</h2>
+      <p className="mb-4 text-xs text-ink-500">
+        Share of real objects unlike anything the models saw in simulation (further than{" "}
+        {domain.percentile}% of held-out simulated objects).
+      </p>
+      <div className="num mb-4 text-3xl font-semibold text-gold-400">{(out * 100).toFixed(0)}%</div>
+      <div className="space-y-2">
+        {runs.map((r) => (
+          <div key={r.run_id}>
+            <div className="mb-1 flex justify-between text-xs">
+              <span className="text-ink-300">
+                Run {r.run_id} · {r.at.slice(0, 10)}
+              </span>
+              <span className="num text-ink-500">
+                {((1 - r.in_domain) * 100).toFixed(0)}% of {fmtInt(r.n)}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-space-800">
+              <div className="h-full rounded-full bg-gold-400" style={{ width: `${(1 - r.in_domain) * 100}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-5 text-xs text-ink-500">
+        The artefact classifier was trained on simulated artefacts and does not transfer to real
+        images, so nothing is hidden as an artefact here.
+      </p>
+    </section>
   );
 }

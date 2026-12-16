@@ -62,7 +62,7 @@ export default function ObjectPage() {
               <ArtefactBadge cls={o.artefact_class} prob={o.artefact_prob} />
             </div>
             <p className="mt-2 text-sm text-ink-500">
-              More unusual than {o.anomaly_pct.toFixed(2)}% of all ingested objects.
+              More unusual than {Math.min(o.anomaly_pct, 99.99).toFixed(2)}% of all ingested objects.
             </p>
             <div className="mt-5">
               <div className="mb-2 text-xs uppercase tracking-wider text-ink-500">Your verdict</div>

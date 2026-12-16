@@ -19,7 +19,7 @@ export function LineChart({
   yLabel?: string;
   logX?: boolean;
 }) {
-  const W = 520, H = height, L = 42, R = 12, T = 12, B = 34;
+  const W = 520, H = height, L = 42, R = 12, T = 24, B = 34;
   const xs = series.flatMap((s) => s.points.map((p) => p.x));
   if (!xs.length) return null;
   const tx = (v: number) => (logX ? Math.log10(v) : v);
@@ -62,7 +62,7 @@ export function LineChart({
         </text>
       )}
       {yLabel && (
-        <text x={10} y={T + 4} fontSize="10" fill="#7d869f">
+        <text x={10} y={10} fontSize="10" fill="#7d869f">
           {yLabel}
         </text>
       )}

@@ -43,6 +43,8 @@ export function methodLabel(name: string): string {
   if (METHOD_LABEL[name]) return METHOD_LABEL[name];
   const m = name.match(/^simclr_(physics|standard)_s(\d+)$/);
   if (m) return `Encoder · ${m[1] === "physics" ? "physics augs" : "standard augs"} · seed ${m[2]}`;
+  const g = name.match(/^simclr_(physics|standard)$/);
+  if (g) return `Encoder · ${g[1] === "physics" ? "physics augs" : "standard augs"}`;
   return name;
 }
 

@@ -9,3 +9,4 @@ __pycache__/
 /artifacts/
 *.egg-info/
 logs/
+/hub-models/

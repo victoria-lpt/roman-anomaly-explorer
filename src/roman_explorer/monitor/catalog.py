@@ -99,8 +99,12 @@ def build_real_catalog(
     cat["anomaly_pct"] = (pd.Series(scores).rank(pct=True) * 100).to_numpy(np.float32)
 
     # Held-out simulated objects' scores are their distances to the same simulated bank.
-    held_out = sim_cat.loc[sim_cat["split"] != "train", "anomaly_score"].to_numpy()
-    domain_threshold = float(np.percentile(held_out, DOMAIN_PCT))
+    # A downloaded reference catalog has only the bank, so it carries the threshold instead.
+    if "domain_threshold" in sim_meta:
+        domain_threshold = float(sim_meta["domain_threshold"])
+    else:
+        held_out = sim_cat.loc[sim_cat["split"] != "train", "anomaly_score"].to_numpy()
+        domain_threshold = float(np.percentile(held_out, DOMAIN_PCT))
     sim_bank_emb = sim_emb[np.load(sim.bank)]
     cat["sim_distance"] = KNNScorer(k=k, metric="cosine").fit(sim_bank_emb).score(emb)
     cat["in_domain"] = cat["sim_distance"] <= domain_threshold

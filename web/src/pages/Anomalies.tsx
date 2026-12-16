@@ -105,7 +105,7 @@ export default function Anomalies() {
           <button
             onClick={() => q.fetchNextPage()}
             disabled={q.isFetchingNextPage}
-            className="rounded-lg border border-space-700 px-5 py-2 text-sm text-ink-300 hover:bg-space-850"
+            className="rounded-sm border border-space-700 px-5 py-2 text-sm text-ink-300 hover:bg-space-850"
           >
             {q.isFetchingNextPage ? "Loading…" : "Load more"}
           </button>

@@ -7,7 +7,7 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
   return (
     <Link
       to={`/object/${obj.gid}`}
-      className="group relative block overflow-hidden rounded-xl border border-space-700/70 bg-space-950 transition hover:border-cyan-400/60 hover:shadow-[0_0_0_1px_rgba(90,209,230,0.25),0_8px_30px_-10px_rgba(90,209,230,0.35)]"
+      className="group relative block overflow-hidden rounded-sm border border-space-700/70 bg-space-950 transition hover:border-cyan-400/60 hover:shadow-[0_0_0_1px_rgba(90,209,230,0.25),0_8px_30px_-10px_rgba(90,209,230,0.35)]"
     >
       <img
         src={api.imageUrl(obj.gid, "asinh", size)}
@@ -19,7 +19,7 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
       />
       <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex flex-wrap gap-1">
         {obj.is_new && (
-          <span className="rounded-md bg-cyan-400 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-space-950">
+          <span className="rounded-xs bg-cyan-400 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-space-950">
             new
           </span>
         )}
@@ -35,7 +35,7 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
         )}
       </div>
       {obj.feedback && (
-        <span className="absolute right-1.5 top-1.5 rounded-md bg-gold-400 px-1.5 py-0.5 text-[10px] font-semibold text-space-950">
+        <span className="absolute right-1.5 top-1.5 rounded-xs bg-gold-400 px-1.5 py-0.5 text-[10px] font-semibold text-space-950">
           {FEEDBACK_LABEL[obj.feedback]}
         </span>
       )}

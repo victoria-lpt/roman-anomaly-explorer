@@ -24,7 +24,7 @@ export default function FeedbackButtons({ gid, value }: { gid: number; value: Fe
             key={label}
             disabled={m.isPending}
             onClick={() => m.mutate(active ? null : label)}
-            className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+            className={`rounded-sm border px-3 py-1.5 text-sm transition ${
               active
                 ? "border-gold-400 bg-gold-400 font-medium text-space-950"
                 : "border-space-700 text-ink-300 hover:border-space-600 hover:bg-space-850"

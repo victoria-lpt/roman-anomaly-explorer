@@ -73,7 +73,7 @@ export default function TryIt() {
                 <button
                   key={inj}
                   onClick={() => setInjection(inj)}
-                  className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
+                  className={`block w-full rounded-sm border px-3 py-2 text-left text-sm transition ${
                     injection === inj
                       ? "border-cyan-400/70 bg-cyan-400/10 text-ink-100"
                       : "border-space-700 text-ink-300 hover:bg-space-850"
@@ -105,13 +105,13 @@ export default function TryIt() {
                 setParams({});
                 setSeed((x) => x + 1);
               }}
-              className="flex-1 rounded-lg border border-space-700 px-3 py-2 text-sm text-ink-300 hover:bg-space-850"
+              className="flex-1 rounded-sm border border-space-700 px-3 py-2 text-sm text-ink-300 hover:bg-space-850"
             >
               New galaxy
             </button>
             <button
               onClick={() => setSeed((x) => x + 1)}
-              className="flex-1 rounded-lg border border-space-700 px-3 py-2 text-sm text-ink-300 hover:bg-space-850"
+              className="flex-1 rounded-sm border border-space-700 px-3 py-2 text-sm text-ink-300 hover:bg-space-850"
             >
               Re-roll placement
             </button>
@@ -124,7 +124,7 @@ export default function TryIt() {
           {r && (
             <div className={`space-y-6 transition-opacity ${q.isFetching ? "opacity-70" : ""}`}>
               <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
-                <img src={r.image} alt="Modified cutout" className="pixelated aspect-square w-full rounded-2xl border border-space-700" />
+                <img src={r.image} alt="Modified cutout" className="pixelated aspect-square w-full rounded-sm border border-space-700" />
                 <div className="panel space-y-6 p-5">
                   <div>
                     <div className="mb-1 text-xs uppercase tracking-wider text-ink-500">How unusual it looks</div>

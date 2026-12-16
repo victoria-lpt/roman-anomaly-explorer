@@ -61,46 +61,46 @@ export default function MonitorPanel() {
   const minutes = mbps ? Math.ceil((n * MB_PER_IMAGE * 8) / mbps / 60) : null;
 
   return (
-    <section className="panel mt-6 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="font-semibold">New data from MAST</h2>
-          <p className="mt-1 text-sm text-ink-500">
-            {last ? (
-              <>
-                Last download {when(last.at)} · {last.images.length} image
-                {last.images.length === 1 ? "" : "s"} · {fmtInt(last.cutouts)} objects
-              </>
-            ) : (
-              "Nothing downloaded yet."
-            )}
-          </p>
-          {last && (
-            <ul className="mt-2 space-y-0.5 text-xs">
-              {last.images.map((im) => (
-                <li key={im.name} className="flex flex-wrap gap-x-2">
-                  <span className="font-mono text-ink-300">{im.name}</span>
-                  <span className="text-ink-500">
-                    program {im.program} · {im.detector}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => check.mutate()}
-            disabled={check.isPending || running}
-            className="rounded-lg border border-space-700 px-3 py-2 text-sm text-ink-300 hover:bg-space-850 disabled:opacity-50"
-          >
-            {check.isPending ? "Checking…" : "Check for new data"}
-          </button>
+    <section className="border-t border-space-700 pt-5">
+      <div className="mb-2 flex items-center gap-2">
+        <span className={`h-1.5 w-1.5 rounded-full ${running ? "animate-pulse bg-cyan-400" : "bg-lime-400"}`} />
+        <span className="eyebrow">MAST monitor</span>
+      </div>
+      <p className="text-sm text-ink-300">
+        {last ? (
+          <>
+            Last download {when(last.at)} · {last.images.length} image
+            {last.images.length === 1 ? "" : "s"} · {fmtInt(last.cutouts)} objects
+          </>
+        ) : (
+          "Nothing downloaded yet."
+        )}
+      </p>
+      <p className="mt-1 text-xs text-ink-500">
+        {checked ? (
+          <>
+            <span className="text-ink-300">{fmtInt(checked.new)} new images</span> in MAST since{" "}
+            {checked.since} · checked {when(checked.checked_at)}
+          </>
+        ) : (
+          "Not checked yet."
+        )}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => check.mutate()}
+          disabled={check.isPending || running}
+          className="rounded-xs border border-space-600 px-3 py-1.5 text-sm text-ink-300 hover:border-ink-500 hover:text-ink-100 disabled:opacity-50"
+        >
+          {check.isPending ? "Checking…" : "Check for new data"}
+        </button>
+        <div className="flex">
           <select
             value={n}
             onChange={(e) => setN(Number(e.target.value))}
             disabled={running}
-            className="rounded-lg border border-space-700 bg-space-900 px-2 py-2 text-sm text-ink-300"
+            className="rounded-l-xs border border-r-0 border-space-600 bg-space-950 px-2 py-1.5 text-sm text-ink-300"
             aria-label="Images to fetch"
           >
             {[1, 2, 3, 5].map((k) => (
@@ -112,38 +112,23 @@ export default function MonitorPanel() {
           <button
             onClick={() => fetchNew.mutate()}
             disabled={running || fetchNew.isPending}
-            className="rounded-lg bg-cyan-400 px-3 py-2 text-sm font-semibold text-space-950 hover:bg-cyan-300 disabled:opacity-50"
+            className="rounded-r-xs bg-cyan-400 px-3 py-1.5 text-sm font-semibold text-space-950 hover:bg-cyan-300 disabled:opacity-50"
           >
             Fetch
           </button>
         </div>
+        <span className="text-xs text-ink-500">
+          ~{fmtInt(n * MB_PER_IMAGE)} MB{minutes ? ` · ~${minutes} min at ${mbps} Mbit/s` : ""}
+        </span>
       </div>
-
-      <p className="mt-3 text-xs text-ink-500">
-        {checked ? (
-          <>
-            <span className="text-ink-300">{fmtInt(checked.new)} new images</span> in MAST since{" "}
-            {checked.since} · checked {when(checked.checked_at)}
-          </>
-        ) : (
-          "Not checked yet."
-        )}{" "}
-        · Fetching {n} downloads about {fmtInt(n * MB_PER_IMAGE)} MB
-        {minutes ? ` (~${minutes} min at ${mbps} Mbit/s)` : ""}.
-      </p>
       {check.isError && <p className="mt-2 text-xs text-rose-400">{String(check.error)}</p>}
       {fetchNew.isError && <p className="mt-2 text-xs text-rose-400">{String(fetchNew.error)}</p>}
 
       {job && running && (
         <div className="mt-4">
-          <div className="mb-1 flex justify-between text-xs text-ink-300">
-            <span>{progressOf(job).text}</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-space-800">
-            <div
-              className="h-full rounded-full bg-cyan-400 transition-all duration-700"
-              style={{ width: `${progressOf(job).pct}%` }}
-            />
+          <div className="mb-1 text-xs text-ink-300">{progressOf(job).text}</div>
+          <div className="h-1 bg-space-800">
+            <div className="h-full bg-cyan-400 transition-all duration-700" style={{ width: `${progressOf(job).pct}%` }} />
           </div>
         </div>
       )}

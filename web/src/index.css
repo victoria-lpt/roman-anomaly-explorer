@@ -27,14 +27,15 @@ body,
 
 body {
   @apply bg-space-950 text-ink-100 font-sans antialiased;
-  background-image:
-    radial-gradient(1200px 600px at 85% -10%, rgb(90 209 230 / 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgb(245 181 68 / 0.06), transparent 60%);
-  background-attachment: fixed;
 }
 
 .panel {
-  @apply rounded-2xl border border-space-700/70 bg-space-900/80 backdrop-blur-sm;
+  @apply rounded-sm border border-space-700 bg-space-900;
+}
+
+/* Small uppercase label used above sections and values. */
+.eyebrow {
+  @apply text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500;
 }
 
 .pixelated {

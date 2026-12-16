@@ -14,12 +14,11 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+export function SectionHeading({ title, right }: { title: string; right?: ReactNode }) {
   return (
-    <div className="panel px-5 py-4">
-      <div className="text-xs uppercase tracking-wider text-ink-500">{label}</div>
-      <div className="num mt-1.5 text-2xl font-semibold">{value}</div>
-      {hint && <div className="mt-1 text-xs text-ink-500">{hint}</div>}
+    <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-space-700 pb-2.5">
+      <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em] text-ink-300">{title}</h2>
+      {right}
     </div>
   );
 }
@@ -27,7 +26,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 export function PctBadge({ pct }: { pct: number }) {
   return (
     <span
-      className="num rounded-md bg-space-950/80 px-1.5 py-0.5 text-[11px] font-medium"
+      className="num rounded-xs bg-space-950/80 px-1.5 py-0.5 text-[11px] font-medium"
       style={{ color: pctColor(pct) }}
       title={`More unusual than ${pct.toFixed(2)}% of all objects`}
     >
@@ -40,7 +39,7 @@ export function ArtefactBadge({ cls, prob }: { cls: ArtefactClass; prob?: number
   if (cls === "clean") return null;
   return (
     <span
-      className="rounded-md bg-space-950/80 px-1.5 py-0.5 text-[11px] font-medium"
+      className="rounded-xs bg-space-950/80 px-1.5 py-0.5 text-[11px] font-medium"
       style={{ color: ARTEFACT_COLOR[cls] }}
       title={prob !== undefined ? `${(prob * 100).toFixed(0)}% confident` : undefined}
     >
@@ -76,12 +75,12 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5">
+    <div className="inline-flex rounded-sm border border-space-700 bg-space-900 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1 text-xs transition-colors ${
+          className={`rounded-xs px-3 py-1 text-xs transition-colors ${
             value === o.value ? "bg-space-700 text-ink-100" : "text-ink-500 hover:text-ink-300"
           }`}
         >

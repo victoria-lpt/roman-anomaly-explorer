@@ -47,7 +47,7 @@ export default function App() {
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
+                  `whitespace-nowrap rounded-sm px-2.5 py-1.5 text-sm transition-colors ${
                     isActive
                       ? "bg-space-800 text-ink-100"
                       : "text-ink-500 hover:bg-space-850 hover:text-ink-300"

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { api, type ObjectSummary } from "../lib/api";
+import type { ObjectSummary } from "../lib/api";
+import StampImage from "./StampImage";
 import { FEEDBACK_LABEL } from "../lib/format";
 import { ArtefactBadge, PctBadge } from "./ui";
 
@@ -9,12 +10,9 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
       to={`/object/${obj.gid}`}
       className="group relative block overflow-hidden rounded-sm border border-space-700/70 bg-space-950 transition hover:border-cyan-400/60 hover:shadow-[0_0_0_1px_rgba(90,209,230,0.25),0_8px_30px_-10px_rgba(90,209,230,0.35)]"
     >
-      <img
-        src={api.imageUrl(obj.gid, "asinh", size)}
-        alt={`Cutout ${obj.gid}`}
-        loading="lazy"
-        width={size}
-        height={size}
+      <StampImage
+        gid={obj.gid}
+        size={size}
         className="pixelated aspect-square w-full transition duration-300 group-hover:scale-[1.04]"
       />
       <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex flex-wrap gap-1">

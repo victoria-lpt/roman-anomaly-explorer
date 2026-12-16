@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { TileGrid } from "../components/CutoutTile";
 import FeedbackButtons from "../components/FeedbackButtons";
 import FullImage from "../components/FullImage";
+import StampImage from "../components/StampImage";
 import { ArtefactBadge, ErrorBox, PctBadge, ProbBars, Segmented, Spinner } from "../components/ui";
 import { api, type Stretch } from "../lib/api";
 
@@ -37,11 +38,7 @@ export default function ObjectPage() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,460px)_1fr]">
         <div className="panel p-4">
-          <img
-            src={api.imageUrl(gid, stretch, 448)}
-            alt={`Cutout ${gid}`}
-            className="pixelated aspect-square w-full rounded-sm"
-          />
+          <StampImage gid={gid} stretch={stretch} size={448} className="pixelated aspect-square w-full rounded-sm" />
           <div className="mt-4 flex items-center justify-between">
             <Segmented
               value={stretch}

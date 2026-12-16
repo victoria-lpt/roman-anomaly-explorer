@@ -322,39 +322,53 @@ def _monitor(args: argparse.Namespace) -> None:
     print(f"catalog real: {len(cat):,} objects from {cat['exposure_id'].nunique()} images")
 
 
-def _serve(args: argparse.Namespace) -> None:
-    import uvicorn
-
-    from roman_explorer.api.app import AppConfig, create_app
+def _app_config(cfg, catalog: str, max_mbps: float | None = None, frontend: bool = True):
+    """Everything the API needs to serve one catalog (also used by the demo exporter)."""
+    from roman_explorer.api.app import AppConfig
     from roman_explorer.api.monitor_jobs import MonitorSettings
 
-    cfg = load_config(args.config)
-    cat_dir = cfg.data_path / "catalog" / args.catalog
+    cat_dir = cfg.data_path / "catalog" / catalog
     meta = json.loads((cat_dir / "meta.json").read_text())
     model = meta["model"]
     head_model = meta.get("head_model") or model
     head = REPO_ROOT / "artifacts" / "artefact_head" / head_model / "head.pt"
-    app = create_app(
-        AppConfig(
-            catalog_dir=cat_dir,
-            cutout_dir=Path(meta["cutout_dir"]) if meta.get("cutout_dir") else cfg.cutout_dir,
-            encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
-            head_ckpt=head if head.exists() else None,
-            head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
-            preview_dir=(
-                cfg.data_path / "real" / "previews" if meta.get("source") == "real" else None
-            ),
-            monitor=(
-                MonitorSettings(cfg, meta.get("sim_catalog") or "final", args.max_mbps or None)
-                if meta.get("source") == "real"
-                else None
-            ),
-            artifacts_dir=REPO_ROOT / "artifacts",
-            feedback_db=cat_dir / "feedback.sqlite",  # ids are per catalog
-            frontend_dir=REPO_ROOT / "web" / "dist",
-        )
+    real = meta.get("source") == "real"
+    return AppConfig(
+        catalog_dir=cat_dir,
+        cutout_dir=Path(meta["cutout_dir"]) if meta.get("cutout_dir") else cfg.cutout_dir,
+        encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
+        head_ckpt=head if head.exists() else None,
+        head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
+        preview_dir=cfg.data_path / "real" / "previews" if real else None,
+        monitor=(
+            MonitorSettings(cfg, meta.get("sim_catalog") or "final", max_mbps)
+            if real and frontend
+            else None
+        ),
+        artifacts_dir=REPO_ROOT / "artifacts",
+        feedback_db=cat_dir / "feedback.sqlite",  # ids are per catalog
+        frontend_dir=REPO_ROOT / "web" / "dist" if frontend else None,
     )
+
+
+def _serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from roman_explorer.api.app import create_app
+
+    cfg = load_config(args.config)
+    app = create_app(_app_config(cfg, args.catalog, args.max_mbps or None))
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+def _export_demo(args: argparse.Namespace) -> None:
+    from roman_explorer.demo.snapshot import export_demo
+
+    cfg = load_config(args.config)
+    summary = export_demo(
+        _app_config(cfg, args.catalog, frontend=False), Path(args.out), args.objects, args.seed
+    )
+    print(json.dumps(summary, indent=2))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -451,6 +465,13 @@ def main(argv: list[str] | None = None) -> None:
         "--max-mbps", type=float, default=4.0, help="download cap for the Fetch button (0 = none)"
     )
     p.set_defaults(func=_serve)
+
+    p = sub.add_parser("export-demo", help="write a static snapshot for the browser-only demo")
+    p.add_argument("--catalog", default="real", help="catalog name under data/catalog/")
+    p.add_argument("--out", default=str(REPO_ROOT / "web" / "demo-data"))
+    p.add_argument("--objects", type=int, default=6000, help="objects in the snapshot")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_export_demo)
 
     args = parser.parse_args(argv)
     args.func(args)

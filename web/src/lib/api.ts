@@ -1,5 +1,7 @@
-// Typed client for the Roman Anomaly Explorer API. Every call goes through `api`, so the static demo can
-// swap in an implementation backed by bundled files without touching the pages.
+// Typed client for the Roman Anomaly Explorer API. Every call goes through `api`; the static demo
+// build (VITE_STATIC=1) swaps in a client that reads snapshot files and runs the models in the browser.
+
+import { staticApi } from "./static/client";
 
 export type ArtefactClass = "clean" | "cosmic_ray" | "trail" | "hot_column" | "spike";
 export type Kind = "galaxy" | "star" | "spike" | "other";
@@ -91,6 +93,8 @@ export interface Overview {
   artefact_labels?: boolean;
   domain?: { threshold: number; percentile: number; in_domain_share: number } | null;
   domain_by_run?: { run_id: number; at: string; n: number; in_domain: number }[];
+  /** Present in the static demo: how many objects the snapshot holds, and when it was made. */
+  demo?: { n_objects: number; built_at: string };
 }
 
 export interface LastRun {
@@ -210,14 +214,14 @@ function qs(params: object): string {
   return p.toString();
 }
 
-export const api = {
+const serverApi = {
   overview: () => get<Overview>("/api/overview"),
   anomalies: (q: AnomalyQuery) =>
     get<{ total: number; items: ObjectSummary[] }>(`/api/anomalies?${qs(q)}`),
   object: (gid: number) => get<ObjectDetail>(`/api/objects/${gid}`),
   similar: (gid: number, k = 20) =>
     get<{ gid: number; items: ObjectSummary[] }>(`/api/objects/${gid}/similar?k=${k}`),
-  imageUrl: (gid: number, stretch: Stretch = "asinh", size = 128) =>
+  image: async (gid: number, stretch: Stretch = "asinh", size = 128) =>
     `/api/objects/${gid}/image.png?stretch=${stretch}&size=${size}`,
   setFeedback: (gid: number, label: FeedbackLabel | null) =>
     send<{ gid: number; feedback: FeedbackLabel | null }>("PUT", `/api/objects/${gid}/feedback`, {
@@ -227,7 +231,7 @@ export const api = {
   tryIt: (body: { gid?: number; injection: Injection; strength: number; seed: number }) =>
     send<TryResult>("POST", "/api/try", body),
   insights: () => get<Insights>("/api/insights"),
-  feedbackCsvUrl: "/api/feedback.csv",
+  feedbackCsvHref: () => "/api/feedback.csv",
   monitor: () => get<MonitorStatus>("/api/monitor"),
   exposures: () => get<{ items: ExposureSummary[] }>("/api/exposures"),
   exposure: (id: string) => get<ExposureDetail>(`/api/exposures/${encodeURIComponent(id)}`),
@@ -236,3 +240,7 @@ export const api = {
   monitorFetch: (images: number) =>
     send<{ started: boolean }>("POST", "/api/monitor/fetch", { images }),
 };
+
+export const STATIC = import.meta.env.VITE_STATIC === "1";
+
+export const api: typeof serverApi = STATIC ? staticApi : serverApi;

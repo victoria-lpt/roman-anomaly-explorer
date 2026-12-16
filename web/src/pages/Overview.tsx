@@ -28,7 +28,7 @@ export default function Overview() {
 
   return (
     <>
-      <MonitorPanel />
+      {d.demo ? <DemoBar demo={d.demo} total={d.n_objects} /> : <MonitorPanel />}
       <section className="grid gap-x-10 gap-y-6 lg:grid-cols-[auto_minmax(0,1fr)]">
         <div className="order-2 w-full lg:order-1 lg:w-[min(52vh,520px)]">
           {current ? <HeroImage e={current} /> : <SkyCoverage d={d} height={380} />}
@@ -85,6 +85,26 @@ export default function Overview() {
   );
 }
 
+function DemoBar({ demo, total }: { demo: NonNullable<OverviewData["demo"]>; total: number }) {
+  return (
+    <section className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 border border-gold-400/30 bg-gold-400/[0.04] px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold text-ink-100">Demo snapshot from {demo.built_at}</div>
+        <div className="mt-0.5 text-xs text-ink-500">
+          {fmtInt(demo.n_objects)} of {fmtInt(total)} objects: the most unusual 5% and a random sample.
+          Everything runs in your browser, including the models in Try it.
+        </div>
+      </div>
+      <a
+        href="https://github.com/victoria-lpt/roman-anomaly-explorer"
+        className="rounded-xs border border-gold-400/70 px-4 py-2 text-sm font-medium text-gold-400 hover:bg-gold-400/10"
+      >
+        Run it yourself to fetch new data →
+      </a>
+    </section>
+  );
+}
+
 function Stats({ d }: { d: OverviewData }) {
   const totalFeedback = Object.values(d.feedback).reduce((a, b) => a + b, 0);
   const model = d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model);
@@ -119,7 +139,7 @@ function Stats({ d }: { d: OverviewData }) {
             {totalFeedback ? (
               <>
                 {fmtInt(totalFeedback)} reviewed ·{" "}
-                <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
+                <a href="#" onClick={(e) => { e.currentTarget.href = api.feedbackCsvHref(); }} download="roman-anomaly-explorer-feedback.csv" className="text-cyan-400 hover:underline">
                   CSV
                 </a>
               </>

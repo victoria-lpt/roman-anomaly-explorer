@@ -3,6 +3,8 @@ name = "roman-anomaly-explorer"
 version = "0.1.0"
 description = "ML-powered visual monitoring and exploration of Nancy Grace Roman Space Telescope imaging."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Victoria Lopatynska" }]
 dependencies = [

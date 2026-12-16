@@ -125,3 +125,8 @@ uv run pytest -m "not network"
 uvx pre-commit install
 (cd web && npm run dev)     # frontend with hot reload, next to `serve`
 ```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). Roman images come from MAST and simulated images from
+OpenUniverse 2024; both are public NASA data.

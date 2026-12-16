@@ -18,6 +18,11 @@ export default function CutoutTile({ obj, size = 160 }: { obj: ObjectSummary; si
         className="pixelated aspect-square w-full transition duration-300 group-hover:scale-[1.04]"
       />
       <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex flex-wrap gap-1">
+        {obj.is_new && (
+          <span className="rounded-md bg-cyan-400 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-space-950">
+            new
+          </span>
+        )}
         <PctBadge pct={obj.anomaly_pct} />
         <ArtefactBadge cls={obj.artefact_class} prob={obj.artefact_prob} />
       </div>

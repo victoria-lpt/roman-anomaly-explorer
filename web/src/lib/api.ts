@@ -25,6 +25,7 @@ export interface ObjectSummary {
   artefact_class: ArtefactClass;
   artefact_prob: number;
   feedback: FeedbackLabel | null;
+  is_new?: boolean;
   similarity?: number;
 }
 
@@ -38,6 +39,8 @@ export interface ObjectDetail extends ObjectSummary {
   split: string;
   truth_type: string;
   artefact_probs?: Record<ArtefactClass, number>;
+  in_domain?: boolean | null;
+  sim_distance?: number | null;
 }
 
 export interface Overview {
@@ -53,6 +56,20 @@ export interface Overview {
   sky: { exposure_id: string; ra: number; dec: number; n: number }[];
   top_anomalies: ObjectSummary[];
   feedback: Record<FeedbackLabel, number>;
+  source?: "simulated" | "real";
+  last_run?: LastRun | null;
+  artefact_labels?: boolean;
+  domain?: { threshold: number; percentile: number; in_domain_share: number } | null;
+  domain_by_run?: { run_id: number; at: string; n: number; in_domain: number }[];
+}
+
+export interface LastRun {
+  run_id: number;
+  at: string | null;
+  n_objects: number;
+  n_images: number;
+  n_runs: number;
+  in_domain_share: number | null;
 }
 
 export interface AnomalyQuery {
@@ -61,6 +78,7 @@ export interface AnomalyQuery {
   hide_artefacts?: boolean;
   kind?: "all" | Kind;
   min_snr?: number;
+  new_only?: boolean;
 }
 
 export interface MapData {

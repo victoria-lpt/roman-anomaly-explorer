@@ -70,7 +70,6 @@ class State:
         self.cat = pd.read_parquet(paths.table)
         self.meta = json.loads(paths.meta.read_text())
         self.emb = np.load(paths.embeddings).astype(np.float32)
-        bank = np.load(paths.bank)
         self.store = CutoutStore(cfg.cutout_dir)
         if len(self.store) != len(self.cat):
             raise RuntimeError("catalog and cutout store are out of sync; rebuild the catalog")
@@ -85,7 +84,13 @@ class State:
             if cfg.head_ckpt and cfg.head_ckpt.exists()
             else None
         )
-        self.knn = KNNScorer(k=int(self.meta.get("k", 10)), metric="cosine").fit(self.emb[bank])
+        bank_emb = (
+            np.load(paths.bank_embeddings).astype(np.float32)
+            if paths.bank_embeddings.exists()
+            else self.emb[np.load(paths.bank)]
+        )
+        self.knn = KNNScorer(k=int(self.meta.get("k", 10)), metric="cosine").fit(bank_emb)
+        self.last_run = self.meta.get("last_run")
         self.sorted_scores = np.sort(self.cat["anomaly_score"].to_numpy())
         self.feedback = FeedbackStore(cfg.feedback_db)
         clean = (self.cat["artefact_class"] == "clean") & self.cat["kind"].isin(["galaxy", "star"])
@@ -117,6 +122,7 @@ class State:
             "artefact_class": r["artefact_class"],
             "artefact_prob": round(float(r["artefact_prob"]), 3),
             "feedback": feedback,
+            "is_new": self.last_run is not None and int(r.get("run_id", -1)) == self.last_run,
         }
 
     def neighbours(self, vec: np.ndarray, k: int, exclude: int | None = None) -> list[dict]:
@@ -131,6 +137,41 @@ class State:
             | {"similarity": round(float(sims[g]), 4)}
             for g in top
         ]
+
+
+def last_run_summary(cat: pd.DataFrame, last_run: int | None) -> dict | None:
+    """What the most recent monitor run added (real-data catalogs only)."""
+    if last_run is None or "run_id" not in cat:
+        return None
+    new = cat[cat["run_id"] == last_run]
+    return {
+        "run_id": int(last_run),
+        "at": str(new["ingested_at"].iloc[0]) if len(new) else None,
+        "n_objects": len(new),
+        "n_images": int(new["exposure_id"].nunique()),
+        "n_runs": int(cat["run_id"].nunique()),
+        "in_domain_share": (
+            round(float(new["in_domain"].mean()), 4) if "in_domain" in new and len(new) else None
+        ),
+    }
+
+
+def domain_by_run(cat: pd.DataFrame) -> list[dict]:
+    """Share of each run's objects that look like the simulated training data."""
+    if "in_domain" not in cat or "run_id" not in cat:
+        return []
+    g = cat.groupby("run_id").agg(
+        at=("ingested_at", "first"), n=("gid", "size"), in_domain=("in_domain", "mean")
+    )
+    return [
+        {
+            "run_id": int(r),
+            "at": str(row["at"]),
+            "n": int(row["n"]),
+            "in_domain": round(float(row["in_domain"]), 4),
+        }
+        for r, row in g.iterrows()
+    ]
 
 
 def create_app(cfg: AppConfig) -> FastAPI:
@@ -161,6 +202,11 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "sky": exposures.round(4).to_dict(orient="records"),
             "top_anomalies": [st.summary(r) for _, r in top.iterrows()],
             "feedback": st.feedback.counts(),
+            "source": st.meta.get("source", "simulated"),
+            "artefact_labels": st.meta.get("artefact_labels", True),
+            "domain": st.meta.get("domain"),
+            "domain_by_run": domain_by_run(cat),
+            "last_run": last_run_summary(cat, st.last_run),
         }
 
     @app.get("/api/anomalies")
@@ -171,9 +217,12 @@ def create_app(cfg: AppConfig) -> FastAPI:
         kind: Literal["all", "galaxy", "star", "other", "spike"] = "all",
         min_snr: float = 0.0,
         max_snr: float = 1e9,
+        new_only: bool = False,
     ) -> dict:
         cat = st.cat
         m = cat["snr"].between(min_snr, max_snr)
+        if new_only and st.last_run is not None:
+            m &= cat["run_id"] == st.last_run
         if hide_artefacts:
             m &= cat["artefact_class"] == "clean"
         if kind != "all":
@@ -199,6 +248,10 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "ellipticity": round(float(r["ellipticity"]), 3),
             "split": r["split"],
             "truth_type": r["truth_type"],
+            "in_domain": bool(r["in_domain"]) if "in_domain" in r.index else None,
+            "sim_distance": round(float(r["sim_distance"]), 4)
+            if "sim_distance" in r.index
+            else None,
         }
         if "p_clean" in r.index:
             out["artefact_probs"] = {c: round(float(r[f"p_{c}"]), 4) for c in CLASSES}

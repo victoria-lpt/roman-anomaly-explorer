@@ -66,6 +66,11 @@ class CatalogPaths:
         return self.root / "bank_gids.npy"
 
     @property
+    def bank_embeddings(self) -> Path:
+        """Optional: an external kNN bank (used by real-data catalogs scored vs simulation)."""
+        return self.root / "bank_embeddings.npy"
+
+    @property
     def meta(self) -> Path:
         return self.root / "meta.json"
 

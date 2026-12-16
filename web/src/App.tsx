@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { NavLink, Route, Routes } from "react-router-dom";
+import { api } from "./lib/api";
 import Anomalies from "./pages/Anomalies";
 import Insights from "./pages/Insights";
 import MapPage from "./pages/MapPage";
@@ -25,6 +27,8 @@ function Logo() {
 }
 
 export default function App() {
+  const overview = useQuery({ queryKey: ["overview"], queryFn: api.overview });
+  const source = overview.data?.source ?? "simulated";
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-30 border-b border-space-700/60 bg-space-950/80 backdrop-blur-md">
@@ -72,8 +76,10 @@ export default function App() {
         </Routes>
       </main>
       <footer className="border-t border-space-800 py-5 text-center text-xs text-ink-500">
-        Simulated Roman Wide-Area Survey (OpenUniverse 2024). Rankings are suggestions for a closer
-        look, not discoveries.
+        {source === "real"
+          ? "Real Roman WFI images from MAST, scored by models trained on simulation."
+          : "Simulated Roman Wide-Area Survey (OpenUniverse 2024)."}{" "}
+        Rankings are suggestions for a closer look, not discoveries.
       </footer>
     </div>
   );

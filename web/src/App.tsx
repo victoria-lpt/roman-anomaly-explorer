@@ -81,6 +81,7 @@ export default function App() {
         </Routes>
       </main>
       <footer className="border-t border-space-800 py-5 text-center text-xs text-ink-500">
+        <span className="text-ink-300">Nancy Grace Roman Anomaly Explorer</span> ·{" "}
         {source === "real"
           ? "Real Roman WFI images from MAST, scored by models trained on simulation."
           : "Simulated Roman Wide-Area Survey (OpenUniverse 2024)."}{" "}

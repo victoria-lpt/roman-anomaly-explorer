@@ -22,7 +22,13 @@ from roman_explorer.ingest.openuniverse import (
     sample_exposures,
     set_rate_limit,
 )
-from roman_explorer.process.cutouts import dir_size_bytes, extract, in_bounds, shard_exists, write_shard
+from roman_explorer.process.cutouts import (
+    dir_size_bytes,
+    extract,
+    in_bounds,
+    shard_exists,
+    write_shard,
+)
 from roman_explorer.process.detect import detect, match_truth
 
 log = logging.getLogger(__name__)

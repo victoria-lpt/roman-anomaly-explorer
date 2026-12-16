@@ -11,7 +11,14 @@ from roman_explorer.train.augment import (
     random_rot_flip,
     standard_augment,
 )
-from roman_explorer.train.ssl import SSLConfig, embed, knn_accuracy, load_encoder, nt_xent, train_ssl
+from roman_explorer.train.ssl import (
+    SSLConfig,
+    embed,
+    knn_accuracy,
+    load_encoder,
+    nt_xent,
+    train_ssl,
+)
 
 
 def _stamps(n=8, seed=0):

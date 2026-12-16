@@ -183,7 +183,11 @@ def domain_by_run(cat: pd.DataFrame) -> list[dict]:
 
 
 def create_app(cfg: AppConfig) -> FastAPI:
-    app = FastAPI(title="Nancy Grace Roman Anomaly Explorer", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(
+        title="Nancy Grace Roman Anomaly Explorer",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
     st = State(cfg)
 
     @lru_cache(maxsize=4096)
@@ -399,7 +403,9 @@ def create_app(cfg: AppConfig) -> FastAPI:
         return Response(
             out.to_csv(index=False, float_format="%.6g"),
             media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="roman-anomaly-explorer-feedback.csv"'},
+            headers={
+                "Content-Disposition": 'attachment; filename="roman-anomaly-explorer-feedback.csv"'
+            },
         )
 
     @app.get("/api/map")

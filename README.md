@@ -2,8 +2,8 @@
 
 Find the unusual things in Nancy Grace Roman Space Telescope images.
 
-Roman Anomaly Explorer cuts Roman Wide Field Instrument images into small stamps around every detected
-source and ranks them by how unusual they look: odd galaxy shapes, close pairs, arcs, and
+It cuts Wide Field Instrument images into small stamps around every detected source and ranks
+them by how unusual they look: odd galaxy shapes, close pairs, arcs, and
 instrument artefacts such as satellite trails or diffraction spikes. Rankings are suggestions
 for a closer look, not discoveries.
 

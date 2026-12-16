@@ -10,6 +10,7 @@ from astropy.convolution import convolve
 from astropy.stats import SigmaClip
 from photutils.background import Background2D, MedianBackground
 from photutils.segmentation import SourceCatalog, detect_sources, make_2dgaussian_kernel
+from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 
 from romanwatch.config import DetectionConfig
@@ -38,7 +39,7 @@ def detect(sci: np.ndarray, cfg: DetectionConfig, bad: np.ndarray | None = None)
     )
     image = (sci - bkg.background).astype(np.float32)
     if bad is not None:
-        image[bad] = 0.0
+        image = inpaint(image, bad)
     rms = bkg.background_rms.astype(np.float32)
 
     kernel = make_2dgaussian_kernel(fwhm=2.0, size=5)
@@ -67,6 +68,28 @@ def detect(sci: np.ndarray, cfg: DetectionConfig, bad: np.ndarray | None = None)
     tbl = tbl.dropna(subset=["x", "y"]).reset_index(drop=True)
     tbl["bright_dist"] = bright_source_distance(tbl)
     return Detection(image, rms, tbl[_COLUMNS])
+
+
+def inpaint(image: np.ndarray, bad: np.ndarray, size: int = 5, max_iter: int = 10) -> np.ndarray:
+    """Fill bad pixels with the mean of their good neighbours, growing inwards for larger holes.
+
+    Leaving them at zero (or NaN) puts sharp black holes in cutouts that the encoder reads as
+    structure.
+    """
+    out = np.where(bad, 0.0, image).astype(np.float32)
+    good = (~bad).astype(np.float32)
+    todo = bad.copy()
+    for _ in range(max_iter):
+        if not todo.any():
+            break
+        num = uniform_filter(out * good, size)
+        den = uniform_filter(good, size)
+        fill = todo & (den > 0)
+        out[fill] = num[fill] / den[fill]
+        good[fill] = 1.0
+        todo &= ~fill
+    out[todo] = 0.0
+    return out
 
 
 _COLUMNS_NO_SNR = ["x", "y", "flux", "area", "ellipticity", "semimajor_axis", "peak"]

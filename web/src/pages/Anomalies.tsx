@@ -43,6 +43,7 @@ export default function Anomalies() {
         subtitle="Ranked by distance to the nearest ordinary objects in the encoder's embedding space. The badge shows how rare each object is among everything ingested."
       />
       <div className="panel mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+        {overview.data?.artefact_labels !== false && (
         <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-300">
           <input
             type="checkbox"
@@ -52,6 +53,7 @@ export default function Anomalies() {
           />
           Hide instrument artefacts
         </label>
+        )}
         {lastRun && (
           <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-300">
             <input

@@ -7,7 +7,12 @@ Rebuilt from scratch after each monitor run; embedding a few thousand cutouts ta
   compared with the simulated training bank instead.
 - Kind (galaxy, star, ...): real data has no truth, so each object takes the majority kind of
   its nearest simulated neighbours.
-- Artefact class: the same head and threshold as the simulated catalog.
+- Domain shift: each object's distance to the simulated training bank. Objects further away
+  than 99% of held-out simulated objects are "out of domain"; the share of those per run is the
+  monitor's drift metric.
+- Artefacts: the head trained on injected simulated artefacts does not transfer to real images
+  (it calls ordinary and crowded-field stars cosmic rays), so its probabilities are kept for
+  inspection but no object is labelled or hidden as an artefact.
 """
 
 from __future__ import annotations
@@ -23,7 +28,6 @@ import pandas as pd
 from romanwatch.catalog import (
     CATALOG_COLUMNS,
     CatalogPaths,
-    assign_artefact_class,
     embed_all,
     knn_scores_excluding_self,
     load_head,
@@ -38,6 +42,7 @@ log = logging.getLogger(__name__)
 
 MIN_REAL_BANK = 2000  # below this many real objects, score against the simulated bank
 KIND_K = 15
+DOMAIN_PCT = 99.0  # held-out simulated objects within this distance percentile count as in-domain
 EXTRA_COLUMNS = ["program", "detector", "start_time", "filedate", "run_id", "ingested_at"]
 
 
@@ -68,7 +73,7 @@ def build_real_catalog(
     sim = CatalogPaths(sim_dir)
     sim_meta = json.loads(sim.meta.read_text())
     sim_emb = np.load(sim.embeddings).astype(np.float32)
-    sim_cat = pd.read_parquet(sim.table, columns=["kind"])
+    sim_cat = pd.read_parquet(sim.table, columns=["kind", "split", "anomaly_score"])
     paths = CatalogPaths(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -93,10 +98,17 @@ def build_real_catalog(
     cat["anomaly_score"] = scores.astype(np.float32)
     cat["anomaly_pct"] = (pd.Series(scores).rank(pct=True) * 100).to_numpy(np.float32)
 
+    # Held-out simulated objects' scores are their distances to the same simulated bank.
+    held_out = sim_cat.loc[sim_cat["split"] != "train", "anomaly_score"].to_numpy()
+    domain_threshold = float(np.percentile(held_out, DOMAIN_PCT))
+    sim_bank_emb = sim_emb[np.load(sim.bank)]
+    cat["sim_distance"] = KNNScorer(k=k, metric="cosine").fit(sim_bank_emb).score(emb)
+    cat["in_domain"] = cat["sim_distance"] <= domain_threshold
+
     if head is not None:
         head_emb = emb if head_encoder is None else embed_all(head_encoder, store)
         proba = predict_proba(head, head_emb)
-        cat["artefact_class"] = assign_artefact_class(proba)
+        cat["artefact_class"] = "clean"  # not trusted on real data, see module docstring
         cat["artefact_prob"] = proba.max(1).astype(np.float32)
         for i, c in enumerate(CLASSES):
             cat[f"p_{c}"] = proba[:, i].astype(np.float32)
@@ -122,6 +134,12 @@ def build_real_catalog(
                 "sim_catalog": sim_dir.name,
                 "cutout_dir": str(cutout_dir) if cutout_dir else None,
                 "bank": bank_source,
+                "artefact_labels": False,
+                "domain": {
+                    "threshold": round(domain_threshold, 4),
+                    "percentile": DOMAIN_PCT,
+                    "in_domain_share": round(float(cat["in_domain"].mean()), 4),
+                },
                 "n_objects": len(cat),
                 "n_exposures": int(cat["exposure_id"].nunique()),
                 "k": k,

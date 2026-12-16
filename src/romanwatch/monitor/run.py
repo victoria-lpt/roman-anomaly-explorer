@@ -33,6 +33,11 @@ MAX_BAD_FRACTION = 0.05  # drop cutouts with more unusable pixels than this
 FIRST_RUN_LOOKBACK_DAYS = 7
 
 
+def shard_name(run_id: int, image: str) -> str:
+    """Shards sort by name, so the run prefix keeps object ids stable as runs are added."""
+    return f"run{run_id:05d}_{image}"
+
+
 def real_dir(cfg: Config) -> Path:
     return cfg.data_path / "real"
 
@@ -107,7 +112,7 @@ def process_image(
     src["row"] = np.arange(len(src))
 
     stamps = extract(det.image, det.rms, src["x"].to_numpy(), src["y"].to_numpy(), size)
-    write_shard(out_dir, im.name, stamps, src)
+    write_shard(out_dir, shard_name(run_id, im.name), stamps, src)
     return len(src)
 
 

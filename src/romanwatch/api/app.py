@@ -150,7 +150,28 @@ def last_run_summary(cat: pd.DataFrame, last_run: int | None) -> dict | None:
         "n_objects": len(new),
         "n_images": int(new["exposure_id"].nunique()),
         "n_runs": int(cat["run_id"].nunique()),
+        "in_domain_share": (
+            round(float(new["in_domain"].mean()), 4) if "in_domain" in new and len(new) else None
+        ),
     }
+
+
+def domain_by_run(cat: pd.DataFrame) -> list[dict]:
+    """Share of each run's objects that look like the simulated training data."""
+    if "in_domain" not in cat or "run_id" not in cat:
+        return []
+    g = cat.groupby("run_id").agg(
+        at=("ingested_at", "first"), n=("gid", "size"), in_domain=("in_domain", "mean")
+    )
+    return [
+        {
+            "run_id": int(r),
+            "at": str(row["at"]),
+            "n": int(row["n"]),
+            "in_domain": round(float(row["in_domain"]), 4),
+        }
+        for r, row in g.iterrows()
+    ]
 
 
 def create_app(cfg: AppConfig) -> FastAPI:
@@ -182,6 +203,9 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "top_anomalies": [st.summary(r) for _, r in top.iterrows()],
             "feedback": st.feedback.counts(),
             "source": st.meta.get("source", "simulated"),
+            "artefact_labels": st.meta.get("artefact_labels", True),
+            "domain": st.meta.get("domain"),
+            "domain_by_run": domain_by_run(cat),
             "last_run": last_run_summary(cat, st.last_run),
         }
 
@@ -224,6 +248,10 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "ellipticity": round(float(r["ellipticity"]), 3),
             "split": r["split"],
             "truth_type": r["truth_type"],
+            "in_domain": bool(r["in_domain"]) if "in_domain" in r.index else None,
+            "sim_distance": round(float(r["sim_distance"]), 4)
+            if "sim_distance" in r.index
+            else None,
         }
         if "p_clean" in r.index:
             out["artefact_probs"] = {c: round(float(r[f"p_{c}"]), 4) for c in CLASSES}

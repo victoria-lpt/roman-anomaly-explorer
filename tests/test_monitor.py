@@ -71,10 +71,10 @@ def test_read_and_process_real_image(fake_cal, tmp_path):
     n = process_image(_img("fake"), real, cfg, out, run_id=1, ingested_at="2026-12-16T10:00:00")
     # the source on the bad band is dropped; the band itself is not detected
     assert n == 3
-    idx = pd.read_parquet(out / "fake.parquet")
+    idx = pd.read_parquet(out / "run00001_fake.parquet")
     assert np.isfinite(idx[["ra", "dec"]].to_numpy()).all()
     assert (idx["run_id"] == 1).all() and (idx["truth_type"] == "none").all()
-    stamps = np.load(out / "fake.npy")
+    stamps = np.load(out / "run00001_fake.npy")
     assert stamps.shape == (3, 64, 64) and stamps[:, 32, 32].min() > 20  # sources in sigma units
 
 
@@ -144,6 +144,8 @@ def test_real_catalog_served_with_new_flags(tmp_path):
     assert len(cat) == 120 and set(cat["kind"]) <= {"galaxy", "star"}
     meta = json.loads((out / "meta.json").read_text())
     assert meta["source"] == "real" and meta["bank"] == "simulated" and meta["last_run"] == 2
+    assert meta["artefact_labels"] is False and 0 <= meta["domain"]["in_domain_share"] <= 1
+    assert "sim_distance" in cat and cat["in_domain"].dtype == bool
 
     client = TestClient(
         create_app(
@@ -165,7 +167,10 @@ def test_real_catalog_served_with_new_flags(tmp_path):
         "n_objects": 60,
         "n_images": 1,
         "n_runs": 2,
+        "in_domain_share": ov["last_run"]["in_domain_share"],
     }
+    assert [r["run_id"] for r in ov["domain_by_run"]] == [1, 2]
+    assert client.get("/api/objects/3").json()["in_domain"] in (True, False)
     new = client.get("/api/anomalies", params={"new_only": True, "hide_artefacts": False}).json()
     assert new["total"] == 60 and all(it["is_new"] for it in new["items"])
     tried = client.post("/api/try", json={"gid": 3, "injection": "arc", "strength": 50}).json()
@@ -175,3 +180,14 @@ def test_real_catalog_served_with_new_flags(tmp_path):
 def test_real_cutout_dir_is_under_data(tmp_path):
     cfg = load_config().model_copy(update={"data_dir": tmp_path})
     assert real_cutout_dir(cfg).is_relative_to(tmp_path)
+
+
+def test_inpaint_fills_holes():
+    from romanwatch.process.detect import inpaint
+
+    img = np.ones((40, 40), np.float32) * 5
+    bad = np.zeros_like(img, bool)
+    bad[10:20, 10:13] = True
+    img[bad] = 1e4
+    out = inpaint(img, bad)
+    assert np.allclose(out, 5)

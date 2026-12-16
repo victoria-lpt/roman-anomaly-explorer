@@ -353,7 +353,7 @@ def _serve(args: argparse.Namespace) -> None:
             head_ckpt=head if head.exists() else None,
             head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
             artifacts_dir=REPO_ROOT / "artifacts",
-            feedback_db=cfg.data_path / "feedback.sqlite",
+            feedback_db=cat_dir / "feedback.sqlite",  # ids are per catalog
             frontend_dir=REPO_ROOT / "web" / "dist",
         )
     )

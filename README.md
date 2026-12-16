@@ -64,25 +64,12 @@ git clone https://github.com/victoria-lpt/roman-anomaly-explorer.git
 cd roman-anomaly-explorer
 uv sync
 (cd web && npm install && npm run build)
+uv run roman-explorer download-models    # trained models from Hugging Face, ~40 MB
 ```
 
-The models are not in the repository, so build them once from public simulated Roman images.
-This step downloads about 1.3 GB at the speed cap you set, and training takes about an hour
-on an 8-core CPU (no GPU needed):
-
-```bash
-uv run roman-explorer ingest-sim -n 150 --max-mbps 4   # simulated exposures → cutouts
-uv run roman-explorer prepare                          # train/val/test sky regions
-uv run roman-explorer benchmark                        # injected anomalies for scoring
-uv run roman-explorer train-encoder --augment standard # anomaly model
-uv run roman-explorer train-encoder --augment physics  # model for the artefact classifier
-uv run roman-explorer artefact-head --ckpt artifacts/encoder/simclr_physics_s0/encoder.pt
-uv run roman-explorer build-catalog --name final \
-    --ckpt artifacts/encoder/simclr_standard_s0/encoder.pt \
-    --head artifacts/artefact_head/simclr_physics_s0/head.pt
-```
-
-Then fetch real Roman images and open the app:
+The [models](https://huggingface.co/victoria-lpt/roman-anomaly-explorer) come with 50,000
+simulated reference objects, which new real objects are compared with. Then fetch real Roman
+images and open the app:
 
 ```bash
 uv run roman-explorer monitor --dry-run          # what's new in MAST, without downloading
@@ -91,8 +78,28 @@ uv run roman-explorer serve --catalog real       # http://127.0.0.1:8790
 ```
 
 From then on, use **Check for new data** and **Fetch** in the app, or run `monitor` from a
-scheduled job. `serve --catalog final` opens the simulated catalog instead (150k objects, no
-full images).
+scheduled job. All downloads are bandwidth-capped (`--max-mbps`, 4 Mbit/s by default).
+
+### Train the models yourself
+
+To rebuild everything from public simulated Roman images: about 1.3 GB of downloads and an hour
+of training on an 8-core CPU (no GPU needed).
+
+```bash
+uv run roman-explorer ingest-sim -n 150 --max-mbps 4   # simulated exposures → cutouts
+uv run roman-explorer prepare                          # train/val/test sky regions
+uv run roman-explorer benchmark                        # injected anomalies for scoring
+uv run roman-explorer train-encoder --augment standard --seed 1   # anomaly model
+uv run roman-explorer train-encoder --augment physics  # model for the artefact classifier
+uv run roman-explorer artefact-head --ckpt artifacts/encoder/simclr_physics_s0/encoder.pt
+uv run roman-explorer build-catalog --name final \
+    --ckpt artifacts/encoder/simclr_standard_s1/encoder.pt \
+    --head artifacts/artefact_head/simclr_physics_s0/head.pt
+```
+
+With a `final` catalog built here, the monitor uses it instead of the downloaded reference,
+and `serve --catalog final` opens the full simulated catalog (150k objects, no full images).
+`pack-models` writes these models in the layout `download-models` expects.
 
 ## Static demo
 

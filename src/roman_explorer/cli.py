@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from roman_explorer.config import REPO_ROOT, load_config
+from roman_explorer.hub import HUB_REPO, default_sim_catalog
 from roman_explorer.process.cutouts import dir_size_bytes
 
 REPO_ARTIFACTS = REPO_ROOT / "artifacts" / "baselines"
@@ -318,7 +319,7 @@ def _monitor(args: argparse.Namespace) -> None:
     if not (summary["processed"] or args.rebuild) or not any(cut_dir.glob("*.parquet")):
         return
 
-    cat = rebuild_catalog(cfg, args.sim_catalog)
+    cat = rebuild_catalog(cfg, args.sim_catalog or default_sim_catalog(cfg.data_path))
     print(f"catalog real: {len(cat):,} objects from {cat['exposure_id'].nunique()} images")
 
 
@@ -341,7 +342,9 @@ def _app_config(cfg, catalog: str, max_mbps: float | None = None, frontend: bool
         head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
         preview_dir=cfg.data_path / "real" / "previews" if real else None,
         monitor=(
-            MonitorSettings(cfg, meta.get("sim_catalog") or "final", max_mbps)
+            MonitorSettings(
+                cfg, meta.get("sim_catalog") or default_sim_catalog(cfg.data_path), max_mbps
+            )
             if real and frontend
             else None
         ),
@@ -359,6 +362,33 @@ def _serve(args: argparse.Namespace) -> None:
     cfg = load_config(args.config)
     app = create_app(_app_config(cfg, args.catalog, args.max_mbps or None))
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+def _pack_models(args: argparse.Namespace) -> None:
+    from roman_explorer.hub import pack_models
+
+    cfg = load_config(args.config)
+    summary = pack_models(
+        cfg.data_path / "catalog" / args.sim_catalog,
+        REPO_ROOT / "artifacts",
+        Path(args.out),
+        onnx=not args.no_onnx,
+    )
+    print(json.dumps(summary, indent=2))
+
+
+def _download_models(args: argparse.Namespace) -> None:
+    from roman_explorer.hub import download_models
+
+    cfg = load_config(args.config)
+    got = download_models(
+        REPO_ROOT / "artifacts",
+        cfg.data_path / "catalog",
+        repo=args.repo,
+        max_mbps=args.max_mbps or None,
+        include_onnx=args.onnx,
+    )
+    print(f"downloaded {len(got)} files" if got else "models already up to date")
 
 
 def _export_demo(args: argparse.Namespace) -> None:
@@ -449,7 +479,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--since", default=None, help="ISO date; default: last run (or 7 days ago)")
     p.add_argument("--dry-run", action="store_true", help="only list what would be fetched")
     p.add_argument("--rebuild", action="store_true", help="rebuild the catalog even if nothing new")
-    p.add_argument("--sim-catalog", default="final", help="catalog whose models to use")
+    p.add_argument(
+        "--sim-catalog",
+        default=None,
+        help="catalog whose models to use (default: final if built here, else reference)",
+    )
     p.add_argument(
         "--backfill-previews",
         action="store_true",
@@ -465,6 +499,18 @@ def main(argv: list[str] | None = None) -> None:
         "--max-mbps", type=float, default=4.0, help="download cap for the Fetch button (0 = none)"
     )
     p.set_defaults(func=_serve)
+
+    p = sub.add_parser("download-models", help="fetch the trained models from Hugging Face")
+    p.add_argument("--repo", default=HUB_REPO)
+    p.add_argument("--max-mbps", type=float, default=4.0, help="download cap in Mbit/s (0 = none)")
+    p.add_argument("--onnx", action="store_true", help="also fetch the ONNX versions")
+    p.set_defaults(func=_download_models)
+
+    p = sub.add_parser("pack-models", help="write the trained models for the Hugging Face repo")
+    p.add_argument("--sim-catalog", default="final", help="simulated catalog to take the bank from")
+    p.add_argument("--out", default=str(REPO_ROOT / "hub-models"))
+    p.add_argument("--no-onnx", action="store_true", help="skip the ONNX export")
+    p.set_defaults(func=_pack_models)
 
     p = sub.add_parser("export-demo", help="write a static snapshot for the browser-only demo")
     p.add_argument("--catalog", default="real", help="catalog name under data/catalog/")

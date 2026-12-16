@@ -14,7 +14,7 @@ import re
 import tempfile
 import time
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -130,14 +130,21 @@ def set_rate_limit(bytes_per_s: float | None) -> None:
     _RATE_LIMIT = bytes_per_s if bytes_per_s and bytes_per_s > 0 else None
 
 
-def _stream(url: str) -> Iterator[bytes]:
-    """Yield the body of url in chunks, sleeping as needed to respect the rate limit."""
+def _stream(url: str, progress: Callable[[int, int | None], None] | None = None) -> Iterator[bytes]:
+    """Yield the body of url in chunks, sleeping as needed to respect the rate limit.
+
+    ``progress(received_bytes, total_bytes_or_None)`` is called after each chunk.
+    """
     chunk_size = 1 << 16
     start, received = time.monotonic(), 0
     with _get(url, stream=True) as r:
+        length = r.headers.get("Content-Length")
+        total = int(length) if length and length.isdigit() else None
         for chunk in r.iter_content(chunk_size=chunk_size):
             yield chunk
             received += len(chunk)
+            if progress:
+                progress(received, total)
             if _RATE_LIMIT:
                 ahead = received / _RATE_LIMIT - (time.monotonic() - start)
                 if ahead > 0:

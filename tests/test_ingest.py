@@ -159,6 +159,7 @@ def test_stream_respects_rate_limit(monkeypatch):
 
     class R:
         status_code = 200
+        headers = {"Content-Length": str(8 * 65536)}
 
         def raise_for_status(self):
             pass
@@ -176,9 +177,13 @@ def test_stream_respects_rate_limit(monkeypatch):
     ou.set_rate_limit(1_048_576)  # 1 MiB/s -> 512 KiB takes ~0.5 s
     try:
         t0 = time.monotonic()
-        data = b"".join(ou._stream("https://example.invalid/x"))
+        seen = []
+        data = b"".join(
+            ou._stream("https://example.invalid/x", progress=lambda g, t: seen.append((g, t)))
+        )
         elapsed = time.monotonic() - t0
     finally:
         ou.set_rate_limit(None)
     assert len(data) == 8 * 65536
     assert 0.4 < elapsed < 1.5
+    assert seen[-1] == (8 * 65536, 8 * 65536) and len(seen) == 8

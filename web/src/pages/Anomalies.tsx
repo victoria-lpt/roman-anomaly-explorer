@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { TileGrid } from "../components/CutoutTile";
 import { ErrorBox, PageHeader, Segmented, Spinner } from "../components/ui";
@@ -11,9 +11,12 @@ export default function Anomalies() {
   const [hideArtefacts, setHideArtefacts] = useState(true);
   const [kind, setKind] = useState<"all" | Kind>("all");
   const [minSnr, setMinSnr] = useState(0);
+  const [newOnly, setNewOnly] = useState(false);
+  const overview = useQuery({ queryKey: ["overview"], queryFn: api.overview });
+  const lastRun = overview.data?.last_run;
 
   const q = useInfiniteQuery({
-    queryKey: ["anomalies", hideArtefacts, kind, minSnr],
+    queryKey: ["anomalies", hideArtefacts, kind, minSnr, newOnly],
     queryFn: ({ pageParam }) =>
       api.anomalies({
         limit: PAGE,
@@ -21,6 +24,7 @@ export default function Anomalies() {
         hide_artefacts: hideArtefacts,
         kind,
         min_snr: minSnr,
+        new_only: newOnly,
       }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
@@ -48,6 +52,17 @@ export default function Anomalies() {
           />
           Hide instrument artefacts
         </label>
+        {lastRun && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-300">
+            <input
+              type="checkbox"
+              checked={newOnly}
+              onChange={(e) => setNewOnly(e.target.checked)}
+              className="h-4 w-4 accent-cyan-400"
+            />
+            New since last run
+          </label>
+        )}
         <Segmented
           value={kind}
           onChange={setKind}

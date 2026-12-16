@@ -24,15 +24,21 @@ class Detection:
     sources: pd.DataFrame  # columns: x, y, flux, snr, area, ellipticity, semimajor_axis, peak
 
 
-def detect(sci: np.ndarray, cfg: DetectionConfig) -> Detection:
+def detect(sci: np.ndarray, cfg: DetectionConfig, bad: np.ndarray | None = None) -> Detection:
+    """Detect sources. ``bad`` marks unusable pixels; they are ignored and set to background."""
+    if bad is not None:
+        sci = np.where(bad, np.nan, sci)
     bkg = Background2D(
         sci,
         box_size=cfg.background_box,
         filter_size=3,
         sigma_clip=SigmaClip(sigma=3.0),
         bkg_estimator=MedianBackground(),
+        mask=bad,
     )
     image = (sci - bkg.background).astype(np.float32)
+    if bad is not None:
+        image[bad] = 0.0
     rms = bkg.background_rms.astype(np.float32)
 
     kernel = make_2dgaussian_kernel(fwhm=2.0, size=5)

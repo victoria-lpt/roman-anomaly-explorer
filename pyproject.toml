@@ -24,6 +24,8 @@ dependencies = [
     "uvicorn[standard]>=0.56.0",
     "umap-learn>=0.6.0",
     "pillow>=13.0.0",
+    "astroquery>=0.4.12",
+    "roman-datamodels>=1.2.0",
 ]
 
 [project.scripts]

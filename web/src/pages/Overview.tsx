@@ -35,11 +35,15 @@ export default function Overview() {
     <>
       <PageHeader
         title="Overview"
-        subtitle="Every detected source in the ingested Roman images, scored by how unusual it looks to a self-supervised encoder."
+        subtitle={
+          d.source === "real"
+            ? "Sources in real Roman images fetched from MAST, scored by how unusual they look compared with everything seen so far."
+            : "Every detected source in the ingested Roman images, scored by how unusual it looks to a self-supervised encoder."
+        }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Objects" value={fmtInt(d.n_objects)} hint="64×64 cutouts" />
-        <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint="Roman WFI detectors, H158" />
+        <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint={`Roman WFI detectors, ${d.source === "real" ? "F158" : "H158 (simulated)"}`} />
         <Stat
           label="Model"
           value={<span className="text-lg">{d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model)}</span>}
@@ -50,19 +54,26 @@ export default function Overview() {
           }
         />
         <Stat
-          label="Last ingest"
+          label={d.last_run ? "Last run" : "Last ingest"}
           value={d.latest_ingest ? timeAgo(d.latest_ingest) : "—"}
           hint={
-            totalFeedback ? (
-              <>
-                {fmtInt(totalFeedback)} reviewed ·{" "}
-                <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
-                  export CSV
-                </a>
-              </>
-            ) : (
-              "nothing reviewed yet"
-            )
+            <>
+              {d.last_run && (
+                <Link to="/anomalies" className="mb-0.5 block text-cyan-400 hover:underline">
+                  {fmtInt(d.last_run.n_objects)} new objects from {d.last_run.n_images} images
+                </Link>
+              )}
+              {totalFeedback ? (
+                <>
+                  {fmtInt(totalFeedback)} reviewed ·{" "}
+                  <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
+                    export CSV
+                  </a>
+                </>
+              ) : (
+                "nothing reviewed yet"
+              )}
+            </>
           }
         />
       </div>

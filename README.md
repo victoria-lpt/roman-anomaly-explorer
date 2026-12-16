@@ -7,6 +7,8 @@ source and ranks them by how unusual they look: odd galaxy shapes, close pairs, 
 instrument artefacts such as satellite trails or diffraction spikes. Rankings are suggestions
 for a closer look, not discoveries.
 
+![Overview: the most unusual objects right now](assets/overview.jpg)
+
 ## Quick start
 
 ```bash
@@ -30,8 +32,40 @@ Images are streamed and discarded after cutting, so disk use stays small (about 
    object never appears on both sides.
 3. **Benchmark** — known anomalies and artefacts are injected into held-out cutouts at a range
    of strengths, so every method can be scored on how many it finds.
-4. **Scoring** — PCA + Isolation Forest and PCA + nearest-neighbour baselines today; a
-   self-supervised CNN encoder next.
+4. **Encoder** — a small CNN trained with SimCLR on the cutouts themselves (no labels). An
+   object's anomaly score is its distance to the nearest ordinary objects in the learned
+   embedding space.
+5. **Artefacts** — a small classifier flags cosmic rays, trails, hot columns and diffraction
+   spikes so they can be hidden from the ranking. It runs on a second encoder trained with
+   augmentations limited to what the telescope could change (rotation, position, depth, seeing,
+   brightness), which keeps the sharp details artefacts are made of.
+
+```bash
+uv run roman-explorer train-encoder --augment standard   # ~1 h on an 8-core CPU, then evaluates
+uv run roman-explorer artefact-head --ckpt artifacts/encoder/simclr_physics_s0/encoder.pt
+```
+
+On the held-out sky region the encoder finds injected anomalies with an AUROC of 0.76 ± 0.01
+(3 seeds), against 0.67 for the best pixel-space baseline.
+
+![Model insights: every method scored on the same benchmark](assets/insights.jpg)
+
+## Web app
+
+```bash
+uv run roman-explorer build-catalog --name final \
+    --ckpt artifacts/encoder/simclr_standard_s0/encoder.pt \
+    --head artifacts/artefact_head/simclr_physics_s0/head.pt
+(cd web && npm install && npm run build)
+uv run roman-explorer serve --catalog final          # http://127.0.0.1:8790
+```
+
+Browse the most unusual objects, open any object to see similar ones and give feedback, explore
+the embedding map, add arcs, mergers or trails to a real cutout and watch the score change live,
+and compare models on the benchmark. Your verdicts can be exported as CSV. For frontend
+development run `npm run dev` in `web/` alongside `serve`.
+
+![Try it: add an arc to a real galaxy and watch the score change](assets/try.jpg)
 
 ## Limitation
 

@@ -20,25 +20,32 @@ const NAV = [
 ];
 
 function Logo() {
-  // A ringed planet, the same as public/favicon.svg.
+  // A telescope, the same as public/favicon.svg.
   return (
     <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
       <defs>
-        <radialGradient id="logo-planet" cx="0.35" cy="0.3" r="0.8">
+        <linearGradient id="logo-tube" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#f8cb75" />
           <stop offset="1" stopColor="#c9781c" />
-        </radialGradient>
+        </linearGradient>
       </defs>
       <circle cx="16" cy="16" r="15.5" fill="#0b0f1c" />
-      <circle cx="7" cy="8" r="0.9" fill="#e8ebf4" />
-      <circle cx="25" cy="6.5" r="0.7" fill="#e8ebf4" />
-      <circle cx="26" cy="24" r="0.8" fill="#b4bbcf" />
-      <circle cx="6" cy="23" r="0.6" fill="#b4bbcf" />
-      <g transform="rotate(-22 16 16)">
-        <ellipse cx="16" cy="16" rx="12" ry="3.6" fill="none" stroke="#5ad1e6" strokeWidth="1.6" />
-        <circle cx="16" cy="16" r="6.6" fill="url(#logo-planet)" />
-        <path d="M4 16 A12 3.6 0 0 0 28 16" fill="none" stroke="#5ad1e6" strokeWidth="1.6" />
+      <circle cx="8" cy="7" r="0.9" fill="#e8ebf4" />
+      <circle cx="25" cy="25" r="0.7" fill="#b4bbcf" />
+      <circle cx="14" cy="5" r="0.6" fill="#b4bbcf" />
+      <path d="M27.5 5.5 l0.6 1.4 1.4 0.6 -1.4 0.6 -0.6 1.4 -0.6 -1.4 -1.4 -0.6 1.4 -0.6 z" fill="#5ad1e6" />
+      <g stroke="#b4bbcf" strokeWidth="1.5" strokeLinecap="round">
+        <line x1="15" y1="18" x2="10" y2="27" />
+        <line x1="15" y1="18" x2="15.5" y2="28" />
+        <line x1="15" y1="18" x2="20.5" y2="27" />
       </g>
+      <g transform="rotate(-32 15 16)">
+        <rect x="4" y="14" width="3" height="3.4" rx="0.6" fill="#7d869f" />
+        <rect x="6.5" y="12.8" width="13" height="5.8" rx="1.2" fill="url(#logo-tube)" />
+        <rect x="19" y="11.6" width="5.5" height="8.2" rx="1.2" fill="url(#logo-tube)" />
+        <rect x="24" y="12.2" width="1.6" height="7" rx="0.8" fill="#5ad1e6" />
+      </g>
+      <circle cx="15" cy="17.5" r="1.6" fill="#e8ebf4" />
     </svg>
   );
 }

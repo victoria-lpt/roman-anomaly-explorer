@@ -97,6 +97,8 @@ function DemoBar({ demo, total }: { demo: NonNullable<OverviewData["demo"]>; tot
       </div>
       <a
         href="https://github.com/victoria-lpt/roman-anomaly-explorer"
+        target="_blank"
+        rel="noopener noreferrer"
         className="rounded-xs border border-gold-400/70 px-4 py-2 text-sm font-medium text-gold-400 hover:bg-gold-400/10"
       >
         Run it yourself to fetch new data →

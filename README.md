@@ -90,6 +90,23 @@ From then on, use **Check for new data** and **Fetch** in the app, or run `monit
 scheduled job. `serve --catalog final` opens the simulated catalog instead (150k objects, no
 full images).
 
+## Static demo
+
+The same app can run with no server at all: a snapshot of the catalog is exported as plain
+files, and Try it and similarity search run in the browser with
+[onnxruntime-web](https://onnxruntime.ai/docs/tutorials/web/).
+
+```bash
+uv run --group demo roman-explorer export-demo --catalog real   # ~75 MB snapshot in web/demo-data
+(cd web && npm run build:demo)                                  # web/dist-demo
+python -m http.server 8000 --directory web/dist-demo            # http://localhost:8000
+```
+
+The snapshot holds the most unusual 5% of objects plus a random sample (6,000 by default,
+`--objects`), their cutouts, the full images and both models. `web/dist-demo` can be copied to
+any static host, such as a static Hugging Face Space. Verdicts are kept in the browser, and
+checking or fetching new data needs the full app.
+
 ## How it works
 
 1. **Cutouts.** Every detected source becomes a 64×64 stamp in units of the local background
@@ -121,8 +138,9 @@ On a held-out sky region the encoder finds injected anomalies with an AUROC of 0
 ## Development
 
 ```bash
-uv run pytest -m "not network"
+uv run --group demo pytest -m "not network"
 uvx pre-commit install
+(cd web && npm test)        # TypeScript ports of the injections vs Python
 (cd web && npm run dev)     # frontend with hot reload, next to `serve`
 ```
 

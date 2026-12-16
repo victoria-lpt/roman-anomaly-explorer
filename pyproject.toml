@@ -34,6 +34,11 @@ dependencies = [
 roman-explorer = "roman_explorer.cli:main"
 
 [dependency-groups]
+demo = [
+    "onnx>=1.23",
+    "onnxruntime>=1.32",
+    "onnxscript>=0.7",
+]
 dev = [
     "pytest>=8",
     "ruff>=0.6",

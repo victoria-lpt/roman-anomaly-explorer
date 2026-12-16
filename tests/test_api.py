@@ -45,9 +45,8 @@ def _make_shards(cutout_dir, n_shards=3, per=60, seed=0):
         write_shard(cutout_dir, f"H158_{s}_1", stamps.astype(np.float16), idx)
 
 
-@pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    root = tmp_path_factory.mktemp("rw")
+def toy_app_config(root) -> AppConfig:
+    """A small scored catalog with two random-init encoders and a head, as the app uses."""
     cutouts = root / "cutouts"
     _make_shards(cutouts)
     store = CutoutStore(cutouts)
@@ -90,18 +89,20 @@ def client(tmp_path_factory):
         n_map=100,
     )
 
-    app = create_app(
-        AppConfig(
-            catalog_dir=cat_dir,
-            cutout_dir=cutouts,
-            encoder_ckpt=enc_dir / "encoder.pt",
-            head_ckpt=head_path,
-            head_encoder_ckpt=head_enc_dir / "encoder.pt",
-            artifacts_dir=root / "artifacts",
-            feedback_db=root / "feedback.sqlite",
-        )
+    return AppConfig(
+        catalog_dir=cat_dir,
+        cutout_dir=cutouts,
+        encoder_ckpt=enc_dir / "encoder.pt",
+        head_ckpt=head_path,
+        head_encoder_ckpt=head_enc_dir / "encoder.pt",
+        artifacts_dir=root / "artifacts",
+        feedback_db=root / "feedback.sqlite",
     )
-    return TestClient(app)
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    return TestClient(create_app(toy_app_config(tmp_path_factory.mktemp("rw"))))
 
 
 def test_overview(client):

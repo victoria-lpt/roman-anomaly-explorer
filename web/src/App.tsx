@@ -20,11 +20,25 @@ const NAV = [
 ];
 
 function Logo() {
+  // A ringed planet, the same as public/favicon.svg.
   return (
     <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-      <circle cx="16" cy="16" r="15" fill="#0b0f1c" stroke="#1d2540" />
-      <circle cx="16" cy="16" r="4.5" fill="#f5b544" />
-      <circle cx="16" cy="16" r="10" fill="none" stroke="#5ad1e6" strokeWidth="1.4" strokeDasharray="2.5 3" />
+      <defs>
+        <radialGradient id="logo-planet" cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#f8cb75" />
+          <stop offset="1" stopColor="#c9781c" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="15.5" fill="#0b0f1c" />
+      <circle cx="7" cy="8" r="0.9" fill="#e8ebf4" />
+      <circle cx="25" cy="6.5" r="0.7" fill="#e8ebf4" />
+      <circle cx="26" cy="24" r="0.8" fill="#b4bbcf" />
+      <circle cx="6" cy="23" r="0.6" fill="#b4bbcf" />
+      <g transform="rotate(-22 16 16)">
+        <ellipse cx="16" cy="16" rx="12" ry="3.6" fill="none" stroke="#5ad1e6" strokeWidth="1.6" />
+        <circle cx="16" cy="16" r="6.6" fill="url(#logo-planet)" />
+        <path d="M4 16 A12 3.6 0 0 0 28 16" fill="none" stroke="#5ad1e6" strokeWidth="1.6" />
+      </g>
     </svg>
   );
 }

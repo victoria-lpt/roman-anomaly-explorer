@@ -11,6 +11,10 @@ latest images with their most unusual objects ringed, and can open any object to
 
 Rankings are suggestions for a closer look, not discoveries.
 
+**[Try the demo in your browser →](https://huggingface.co/spaces/victoria-lpt/roman-anomaly-explorer)**
+A snapshot of 6,000 objects from the first real Roman images, with Try it running the models
+in the browser. No install needed.
+
 ![Overview: the latest Roman image with its most unusual objects ringed](assets/overview.jpg)
 
 ## What you can do
@@ -104,7 +108,8 @@ python -m http.server 8000 --directory web/dist-demo            # http://localho
 
 The snapshot holds the most unusual 5% of objects plus a random sample (6,000 by default,
 `--objects`), their cutouts, the full images and both models. `web/dist-demo` can be copied to
-any static host, such as a static Hugging Face Space. Verdicts are kept in the browser, and
+any static host; the [live demo](https://huggingface.co/spaces/victoria-lpt/roman-anomaly-explorer)
+is a static Hugging Face Space. Verdicts are kept in the browser, and
 checking or fetching new data needs the full app.
 
 ## How it works

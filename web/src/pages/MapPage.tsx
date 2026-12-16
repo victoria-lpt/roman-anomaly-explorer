@@ -93,10 +93,10 @@ export default function MapPage() {
           />
           {hover && (
             <div
-              className="pointer-events-none absolute z-10 w-40 rounded-xl border border-space-700 bg-space-900/95 p-2 shadow-2xl"
+              className="pointer-events-none absolute z-10 w-40 rounded-sm border border-space-700 bg-space-900/95 p-2 shadow-2xl"
               style={{ left: Math.min(hover.x + 24, 9999), top: hover.y + 30 }}
             >
-              <img src={api.imageUrl(d.gid[hover.i], "asinh", 144)} className="pixelated w-full rounded-lg" />
+              <img src={api.imageUrl(d.gid[hover.i], "asinh", 144)} className="pixelated w-full rounded-sm" />
               <div className="mt-1.5 flex justify-between text-[11px]">
                 <span className="capitalize text-ink-300">{d.kinds[d.kind[hover.i]]}</span>
                 <span className="text-gold-300">{topLabel(d.pct[hover.i])}</span>

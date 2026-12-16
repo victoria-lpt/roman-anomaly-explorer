@@ -40,7 +40,7 @@ export default function ObjectPage() {
           <img
             src={api.imageUrl(gid, stretch, 448)}
             alt={`Cutout ${gid}`}
-            className="pixelated aspect-square w-full rounded-xl"
+            className="pixelated aspect-square w-full rounded-sm"
           />
           <div className="mt-4 flex items-center justify-between">
             <Segmented

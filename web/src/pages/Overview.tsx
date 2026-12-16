@@ -29,17 +29,17 @@ export default function Overview() {
   return (
     <>
       <MonitorPanel />
-      <section className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="order-2 lg:order-1">
-          {current ? <HeroImage e={current} /> : <SkyCoverage d={d} height={420} />}
+      <section className="grid gap-x-10 gap-y-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="order-2 w-full lg:order-1 lg:w-[min(52vh,520px)]">
+          {current ? <HeroImage e={current} /> : <SkyCoverage d={d} height={380} />}
         </div>
 
-        <div className="order-1 flex flex-col gap-7 lg:order-2">
+        <div className="order-1 flex flex-col gap-6 lg:order-2">
           <div>
             <p className="eyebrow mb-3">
               {real ? "Real Roman WFI images · F158 · from MAST" : "Simulated Roman survey · OpenUniverse 2024"}
             </p>
-            <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-[2.1rem]">
+            <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-[1.9rem]">
               {real ? "The most unusual sources in Roman's first images" : "The most unusual sources in a simulated Roman sky"}
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-500">
@@ -58,7 +58,7 @@ export default function Overview() {
         </div>
       </section>
 
-      <section className="mt-14">
+      <section className="mt-10">
         <SectionHeading
           title="Most unusual right now"
           right={
@@ -89,7 +89,7 @@ function Stats({ d }: { d: OverviewData }) {
   const totalFeedback = Object.values(d.feedback).reduce((a, b) => a + b, 0);
   const model = d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model);
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden border-y border-space-700 bg-space-700">
+    <dl className="grid grid-cols-2 gap-px overflow-hidden border-y border-space-700 bg-space-700 xl:grid-cols-4">
       <Cell label="Objects" value={fmtInt(d.n_objects)} hint="64×64 cutouts" />
       <Cell
         label={d.source === "real" ? "Images" : "Exposures"}
@@ -135,7 +135,7 @@ function Stats({ d }: { d: OverviewData }) {
 
 function Cell({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="bg-space-950 py-4 pr-4 odd:pl-0 even:pl-5">
+    <div className="bg-space-950 px-4 py-3.5 first:pl-0">
       <dt className="eyebrow">{label}</dt>
       <dd className="num mt-1.5 text-2xl font-semibold tracking-tight">{value}</dd>
       {hint && <dd className="mt-1 text-xs text-ink-500">{hint}</dd>}
@@ -203,7 +203,7 @@ function ImageStrip({
           All images →
         </Link>
       </div>
-      <div className="grid grid-cols-6 gap-1.5">
+      <div className="grid grid-cols-6 gap-1.5 xl:max-w-[560px]">
         {items.map((e) => {
           const active = e.exposure_id === current?.exposure_id;
           return (

@@ -62,8 +62,8 @@ export default function MonitorPanel() {
 
   const newCount = checked?.new ?? null;
   return (
-    <section className="mb-8 border border-cyan-400/30 bg-cyan-400/[0.04]">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-4">
+    <section className="mb-6 border border-cyan-400/30 bg-cyan-400/[0.04]">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <span
             className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${

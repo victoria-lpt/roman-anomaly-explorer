@@ -27,5 +27,7 @@ artefact_head() {  # artefact_head <encoder run name>
   artefact_head simclr_standard_s0
   encoder physics 1
   encoder physics 2
+  encoder standard 1
+  encoder standard 2
   echo "== $(date '+%F %T') done"
 } 2>&1 | grep --line-buffered -vE "Warning|warn\(" | tee -a logs/train_all.log

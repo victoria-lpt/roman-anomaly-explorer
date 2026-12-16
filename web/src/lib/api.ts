@@ -41,6 +41,36 @@ export interface ObjectDetail extends ObjectSummary {
   artefact_probs?: Record<ArtefactClass, number>;
   in_domain?: boolean | null;
   sim_distance?: number | null;
+  has_preview?: boolean;
+}
+
+export interface PreviewMeta {
+  src_shape: [number, number];
+  source: "own" | "mast";
+  width: number;
+  height: number;
+}
+
+export interface ExposureSummary {
+  exposure_id: string;
+  program?: string;
+  detector?: string;
+  run_id?: number;
+  ingested_at?: string;
+  n: number;
+  n_top1: number;
+  top_pct: number;
+  preview: PreviewMeta | null;
+}
+
+export interface ExposureDetail {
+  exposure_id: string;
+  program: string;
+  detector: string;
+  run_id: number | null;
+  ingested_at: string;
+  preview: PreviewMeta | null;
+  objects: { gid: number[]; x: number[]; y: number[]; pct: number[] };
 }
 
 export interface Overview {
@@ -70,6 +100,41 @@ export interface LastRun {
   n_images: number;
   n_runs: number;
   in_domain_share: number | null;
+}
+
+export interface MonitorImage {
+  name: string;
+  program: string;
+  detector: string;
+}
+
+export interface MonitorJob {
+  state: "idle" | "running" | "done" | "error";
+  phase: "checking" | "downloading" | "scoring" | null;
+  image: number;
+  n_images: number;
+  bytes: number;
+  total: number | null;
+  started_at: number | null;
+  finished_at: number | null;
+  error: string | null;
+  summary: { processed: string[]; cutouts: number; new: number } | null;
+}
+
+export interface MonitorCheck {
+  checked_at: string;
+  since: string;
+  available: number;
+  new: number;
+  newest_filedate: string | null;
+}
+
+export interface MonitorStatus {
+  enabled: boolean;
+  max_mbps?: number | null;
+  last_download?: { run_id: number; at: string; cutouts: number; images: MonitorImage[] } | null;
+  last_check?: MonitorCheck | null;
+  job?: MonitorJob;
 }
 
 export interface AnomalyQuery {
@@ -163,4 +228,11 @@ export const api = {
     send<TryResult>("POST", "/api/try", body),
   insights: () => get<Insights>("/api/insights"),
   feedbackCsvUrl: "/api/feedback.csv",
+  monitor: () => get<MonitorStatus>("/api/monitor"),
+  exposures: () => get<{ items: ExposureSummary[] }>("/api/exposures"),
+  exposure: (id: string) => get<ExposureDetail>(`/api/exposures/${encodeURIComponent(id)}`),
+  previewUrl: (id: string) => `/api/exposures/${encodeURIComponent(id)}/preview.jpg`,
+  monitorCheck: () => send<MonitorCheck>("POST", "/api/monitor/check", {}),
+  monitorFetch: (images: number) =>
+    send<{ started: boolean }>("POST", "/api/monitor/fetch", { images }),
 };

@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { api } from "./lib/api";
 import Anomalies from "./pages/Anomalies";
+import ImagePage from "./pages/ImagePage";
+import ImagesPage from "./pages/ImagesPage";
 import Insights from "./pages/Insights";
 import MapPage from "./pages/MapPage";
 import ObjectPage from "./pages/ObjectPage";
@@ -12,6 +14,7 @@ const NAV = [
   { to: "/", label: "Overview", end: true },
   { to: "/anomalies", label: "Anomalies" },
   { to: "/map", label: "Embedding map", short: "Map" },
+  { to: "/images", label: "Full images", short: "Images" },
   { to: "/try", label: "Try it" },
   { to: "/insights", label: "Model insights", short: "Insights" },
 ];
@@ -70,6 +73,8 @@ export default function App() {
           <Route path="/anomalies" element={<Anomalies />} />
           <Route path="/object/:gid" element={<ObjectPage />} />
           <Route path="/map" element={<MapPage />} />
+          <Route path="/images" element={<ImagesPage />} />
+          <Route path="/images/:id" element={<ImagePage />} />
           <Route path="/try" element={<TryIt />} />
           <Route path="/insights" element={<Insights />} />
           <Route path="*" element={<p className="text-ink-500">Page not found.</p>} />

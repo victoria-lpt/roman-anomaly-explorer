@@ -80,6 +80,10 @@ uv run romanwatch monitor --images 3         # fetch and score up to 3 new image
 uv run romanwatch serve --catalog real       # browse them; "New since last run" filter
 ```
 
+In the app, the overview has **Check for new data** and **Fetch** buttons that do the same,
+with a progress bar, and shows when data was last downloaded and which images. A downsampled
+copy of each full detector image is kept, so every object can be seen in place.
+
 New objects are compared with every real object seen so far. The app also tracks drift: the
 share of real objects unlike anything in the simulated training data. The artefact classifier,
 trained on simulated artefacts, does not transfer to real images, so nothing is hidden as an

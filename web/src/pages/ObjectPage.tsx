@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { TileGrid } from "../components/CutoutTile";
 import FeedbackButtons from "../components/FeedbackButtons";
+import FullImage from "../components/FullImage";
 import { ArtefactBadge, ErrorBox, PctBadge, ProbBars, Segmented, Spinner } from "../components/ui";
 import { api, type Stretch } from "../lib/api";
 
@@ -102,6 +103,7 @@ export default function ObjectPage() {
           </div>
         </div>
       </div>
+      {o.has_preview && <WhereInImage exposureId={o.exposure_id} gid={gid} x={o.x} y={o.y} />}
       <section className="mt-10">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-lg font-semibold">Looks similar</h2>
@@ -114,5 +116,28 @@ export default function ObjectPage() {
         {sim.isSuccess && <TileGrid items={sim.data.items} size={128} />}
       </section>
     </>
+  );
+}
+
+function WhereInImage({ exposureId, gid, x, y }: { exposureId: string; gid: number; x: number; y: number }) {
+  const q = useQuery({ queryKey: ["exposure", exposureId], queryFn: () => api.exposure(exposureId) });
+  if (!q.data?.preview) return null;
+  return (
+    <section className="mt-10">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold">Where it is in the full image</h2>
+        <Link to={`/images/${exposureId}?gid=${gid}`} className="text-sm text-cyan-400 hover:underline">
+          Open full image →
+        </Link>
+      </div>
+      <Link to={`/images/${exposureId}?gid=${gid}`} className="panel block max-w-xl overflow-hidden p-2">
+        <FullImage
+          src={api.previewUrl(exposureId)}
+          meta={q.data.preview}
+          markers={[{ gid, x, y, kind: "focus" }]}
+        />
+      </Link>
+      <p className="mt-2 font-mono text-xs text-ink-500">{exposureId}</p>
+    </section>
   );
 }

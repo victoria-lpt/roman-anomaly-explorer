@@ -28,6 +28,7 @@ export default function Overview() {
 
   return (
     <>
+      <MonitorPanel />
       <section className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="order-2 lg:order-1">
           {current ? <HeroImage e={current} /> : <SkyCoverage d={d} height={420} />}
@@ -54,7 +55,6 @@ export default function Overview() {
             <ImageStrip items={previews} current={current} lastRun={d.last_run?.run_id} onSelect={setSelected} />
           )}
 
-          <MonitorPanel />
         </div>
       </section>
 

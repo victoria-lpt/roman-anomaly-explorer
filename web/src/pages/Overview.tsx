@@ -1,0 +1,132 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { TileGrid } from "../components/CutoutTile";
+import ScatterCanvas, { type ScatterPoint } from "../components/ScatterCanvas";
+import { ErrorBox, PageHeader, Spinner, Stat } from "../components/ui";
+import { api, type ArtefactClass } from "../lib/api";
+import { ARTEFACT_COLOR, ARTEFACT_LABEL, fmtInt, methodLabel, shortModel, timeAgo } from "../lib/format";
+
+export default function Overview() {
+  const q = useQuery({ queryKey: ["overview"], queryFn: api.overview });
+  const [hover, setHover] = useState<{ id: string; n: number; x: number; y: number } | null>(null);
+
+  const sky = useMemo<ScatterPoint[]>(
+    () =>
+      (q.data?.sky ?? []).map((e, i) => ({
+        id: i,
+        x: e.ra,
+        y: e.dec,
+        r: 5,
+        color: "rgba(90,209,230,0.85)",
+      })),
+    [q.data],
+  );
+
+  if (q.isPending) return <Spinner />;
+  if (q.isError) return <ErrorBox error={q.error} />;
+  const d = q.data;
+  const artefacts = Object.entries(d.artefact_classes)
+    .filter(([c]) => c !== "clean")
+    .sort((a, b) => b[1] - a[1]) as [ArtefactClass, number][];
+  const totalFeedback = Object.values(d.feedback).reduce((a, b) => a + b, 0);
+
+  return (
+    <>
+      <PageHeader
+        title="Overview"
+        subtitle="Every detected source in the ingested Roman images, scored by how unusual it looks to a self-supervised encoder."
+      />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Objects" value={fmtInt(d.n_objects)} hint="64×64 cutouts" />
+        <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint="Roman WFI detectors, H158" />
+        <Stat
+          label="Model"
+          value={<span className="text-lg">{d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model)}</span>}
+          hint={
+            d.model.head_model && d.model.head_model !== d.model.model
+              ? `anomalies: ${shortModel(d.model.model)} · artefacts: ${shortModel(d.model.head_model)}`
+              : `built ${d.model.built_at}`
+          }
+        />
+        <Stat
+          label="Last ingest"
+          value={d.latest_ingest ? timeAgo(d.latest_ingest) : "—"}
+          hint={
+            totalFeedback ? (
+              <>
+                {fmtInt(totalFeedback)} reviewed ·{" "}
+                <a href={api.feedbackCsvUrl} download className="text-cyan-400 hover:underline">
+                  export CSV
+                </a>
+              </>
+            ) : (
+              "nothing reviewed yet"
+            )
+          }
+        />
+      </div>
+
+      <section className="mt-8">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-semibold">Most unusual right now</h2>
+          <Link to="/anomalies" className="text-sm text-cyan-400 hover:underline">
+            See all →
+          </Link>
+        </div>
+        <TileGrid items={d.top_anomalies} empty="No clean objects scored yet." />
+      </section>
+
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="panel p-5 lg:col-span-2">
+          <h2 className="mb-1 font-semibold">Sky coverage</h2>
+          <p className="mb-3 text-xs text-ink-500">One dot per exposure (RA increases to the left).</p>
+          <div className="relative">
+            <ScatterCanvas
+              points={sky}
+              height={300}
+              invertX
+              flipY
+              onHover={(p, pos) =>
+                setHover(p ? { id: d.sky[p.id].exposure_id, n: d.sky[p.id].n, ...pos } : null)
+              }
+            />
+            {hover && (
+              <div
+                className="pointer-events-none absolute rounded-lg border border-space-700 bg-space-900 px-2.5 py-1.5 text-xs"
+                style={{ left: hover.x + 12, top: hover.y + 12 }}
+              >
+                <div className="font-mono">{hover.id}</div>
+                <div className="text-ink-500">{fmtInt(hover.n)} objects</div>
+              </div>
+            )}
+          </div>
+        </section>
+        <section className="panel p-5">
+          <h2 className="mb-4 font-semibold">Flagged as instrument artefacts</h2>
+          <div className="space-y-3">
+            {artefacts.map(([c, n]) => (
+              <div key={c}>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span style={{ color: ARTEFACT_COLOR[c] }}>{ARTEFACT_LABEL[c]}</span>
+                  <span className="num text-ink-500">{fmtInt(n)}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-space-800">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${(n / d.n_objects) * 100 * 8}%`, background: ARTEFACT_COLOR[c] }}
+                  />
+                </div>
+              </div>
+            ))}
+            {!artefacts.length && <p className="text-sm text-ink-500">No artefact classifier loaded.</p>}
+          </div>
+          <p className="mt-5 text-xs text-ink-500">
+            Artefacts are hidden from the anomaly ranking by default, so it shows unusual sky, not
+            detector problems.
+          </p>
+        </section>
+      </div>
+    </>
+  );
+}

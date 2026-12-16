@@ -1,0 +1,148 @@
+// Typed client for the Roman Watch API. Every call goes through `api`, so the static demo can
+// swap in an implementation backed by bundled files without touching the pages.
+
+export type ArtefactClass = "clean" | "cosmic_ray" | "trail" | "hot_column" | "spike";
+export type Kind = "galaxy" | "star" | "spike" | "other";
+export type Stretch = "asinh" | "linear" | "log";
+export type FeedbackLabel = "interesting" | "normal" | "artefact" | "uncertain";
+export type Injection =
+  | "none"
+  | "arc"
+  | "merger"
+  | "point_on_galaxy"
+  | "trail"
+  | "cosmic_ray"
+  | "hot_column";
+
+export interface ObjectSummary {
+  gid: number;
+  kind: Kind;
+  snr: number;
+  ra: number;
+  dec: number;
+  anomaly_score: number;
+  anomaly_pct: number;
+  artefact_class: ArtefactClass;
+  artefact_prob: number;
+  feedback: FeedbackLabel | null;
+  similarity?: number;
+}
+
+export interface ObjectDetail extends ObjectSummary {
+  exposure_id: string;
+  x: number;
+  y: number;
+  flux: number;
+  area: number;
+  ellipticity: number;
+  split: string;
+  truth_type: string;
+  artefact_probs?: Record<ArtefactClass, number>;
+}
+
+export interface Overview {
+  model: {
+    model: string;
+    head_model?: string | null;
+    n_bank: number; k: number; built_at: string; embedding_dim: number };
+  n_objects: number;
+  n_exposures: number;
+  kinds: Record<string, number>;
+  artefact_classes: Record<string, number>;
+  latest_ingest: number | null;
+  sky: { exposure_id: string; ra: number; dec: number; n: number }[];
+  top_anomalies: ObjectSummary[];
+  feedback: Record<FeedbackLabel, number>;
+}
+
+export interface AnomalyQuery {
+  limit?: number;
+  offset?: number;
+  hide_artefacts?: boolean;
+  kind?: "all" | Kind;
+  min_snr?: number;
+}
+
+export interface MapData {
+  kinds: string[];
+  classes: ArtefactClass[];
+  gid: number[];
+  x: number[];
+  y: number[];
+  pct: number[];
+  kind: number[];
+  cls: number[];
+}
+
+export interface TryResult {
+  gid: number;
+  injection: Injection;
+  strength: number;
+  image: string;
+  anomaly_score: number;
+  anomaly_pct: number;
+  base_anomaly_pct: number;
+  neighbours: ObjectSummary[];
+  artefact_probs?: Record<ArtefactClass, number>;
+}
+
+export interface MethodResult {
+  name: string;
+  kind: "baseline" | "encoder";
+  test: Record<string, number>;
+  val: Record<string, number> | null;
+  per_type: { label: string; group: string; n: number; auroc: number; auprc: number; recall_at_1pct_fpr: number }[];
+  recovery: { lo: number; hi: number; n: number; recovered: number; label: string }[];
+}
+
+export interface Insights {
+  methods: MethodResult[];
+  artefact_heads: {
+    name: string;
+    macro_f1: number;
+    anomalies_flagged_as_artefact: number;
+    f1: Record<ArtefactClass, number>;
+  }[];
+}
+
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText} — ${path}`);
+  return r.json() as Promise<T>;
+}
+
+async function send<T>(method: string, path: string, body: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText} — ${path}`);
+  return r.json() as Promise<T>;
+}
+
+function qs(params: object): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) p.set(k, String(v));
+  return p.toString();
+}
+
+export const api = {
+  overview: () => get<Overview>("/api/overview"),
+  anomalies: (q: AnomalyQuery) =>
+    get<{ total: number; items: ObjectSummary[] }>(`/api/anomalies?${qs(q)}`),
+  object: (gid: number) => get<ObjectDetail>(`/api/objects/${gid}`),
+  similar: (gid: number, k = 20) =>
+    get<{ gid: number; items: ObjectSummary[] }>(`/api/objects/${gid}/similar?k=${k}`),
+  imageUrl: (gid: number, stretch: Stretch = "asinh", size = 128) =>
+    `/api/objects/${gid}/image.png?stretch=${stretch}&size=${size}`,
+  setFeedback: (gid: number, label: FeedbackLabel | null) =>
+    send<{ gid: number; feedback: FeedbackLabel | null }>("PUT", `/api/objects/${gid}/feedback`, {
+      label,
+    }),
+  map: () => get<MapData>("/api/map"),
+  tryIt: (body: { gid?: number; injection: Injection; strength: number; seed: number }) =>
+    send<TryResult>("POST", "/api/try", body),
+  insights: () => get<Insights>("/api/insights"),
+  feedbackCsvUrl: "/api/feedback.csv",
+};

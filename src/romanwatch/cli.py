@@ -261,7 +261,15 @@ def _build_catalog(args: argparse.Namespace) -> None:
     store = CutoutStore(cfg.cutout_dir)
     split = _load_split(cfg, store)
     encoder = load_encoder(args.ckpt)
-    head = load_head(args.head, encoder.dim) if args.head else None
+    head = head_encoder = None
+    head_model = ""
+    if args.head:
+        # a head lives at artifacts/artefact_head/<encoder run>/head.pt
+        head_model = args.head.parent.name
+        head_ckpt = REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt"
+        if head_model != args.ckpt.parent.name:
+            head_encoder = load_encoder(head_ckpt)
+        head = load_head(args.head, (head_encoder or encoder).dim)
     name = args.name or args.ckpt.parent.name
     cat = build_catalog(
         store,
@@ -269,7 +277,9 @@ def _build_catalog(args: argparse.Namespace) -> None:
         encoder,
         cfg.data_path / "catalog" / name,
         head=head,
+        head_encoder=head_encoder,
         model_name=args.ckpt.parent.name,
+        head_model_name=head_model,
         n_map=args.n_map,
     )
     print(f"catalog {name}: {len(cat):,} objects")
@@ -284,13 +294,15 @@ def _serve(args: argparse.Namespace) -> None:
     cat_dir = cfg.data_path / "catalog" / args.catalog
     meta = json.loads((cat_dir / "meta.json").read_text())
     model = meta["model"]
-    head = REPO_ROOT / "artifacts" / "artefact_head" / model / "head.pt"
+    head_model = meta.get("head_model") or model
+    head = REPO_ROOT / "artifacts" / "artefact_head" / head_model / "head.pt"
     app = create_app(
         AppConfig(
             catalog_dir=cat_dir,
             cutout_dir=cfg.cutout_dir,
             encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / model / "encoder.pt",
             head_ckpt=head if head.exists() else None,
+            head_encoder_ckpt=REPO_ROOT / "artifacts" / "encoder" / head_model / "encoder.pt",
             artifacts_dir=REPO_ROOT / "artifacts",
             feedback_db=cfg.data_path / "feedback.sqlite",
             frontend_dir=REPO_ROOT / "web" / "dist",
@@ -364,7 +376,9 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("build-catalog", help="score every cutout for the web app")
     p.add_argument("--ckpt", type=Path, required=True, help="encoder checkpoint")
-    p.add_argument("--head", type=Path, default=None, help="artefact head checkpoint")
+    p.add_argument(
+        "--head", type=Path, default=None, help="artefact head checkpoint (may use another encoder)"
+    )
     p.add_argument("--name", default=None, help="catalog name (default: encoder run name)")
     p.add_argument("--n-map", type=int, default=40000, help="points on the embedding map")
     p.set_defaults(func=_build_catalog)

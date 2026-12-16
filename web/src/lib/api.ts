@@ -41,7 +41,10 @@ export interface ObjectDetail extends ObjectSummary {
 }
 
 export interface Overview {
-  model: { model: string; n_bank: number; k: number; built_at: string; embedding_dim: number };
+  model: {
+    model: string;
+    head_model?: string | null;
+    n_bank: number; k: number; built_at: string; embedding_dim: number };
   n_objects: number;
   n_exposures: number;
   kinds: Record<string, number>;

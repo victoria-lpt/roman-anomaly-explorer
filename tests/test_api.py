@@ -58,6 +58,14 @@ def client(tmp_path_factory):
     enc_dir.mkdir(parents=True)
     encoder = Encoder().eval()
     torch.save({"encoder": encoder.state_dict(), "epoch": 0, "config": {}}, enc_dir / "encoder.pt")
+    # the artefact head sits on a second encoder, as in the real app
+    head_enc_dir = root / "artifacts" / "encoder" / "toy_head"
+    head_enc_dir.mkdir(parents=True)
+    head_encoder = Encoder().eval()
+    torch.save(
+        {"encoder": head_encoder.state_dict(), "epoch": 0, "config": {}},
+        head_enc_dir / "encoder.pt",
+    )
 
     rng = np.random.default_rng(0)
     head = train_head(
@@ -69,7 +77,18 @@ def client(tmp_path_factory):
     torch.save(head.state_dict(), head_path)
 
     cat_dir = root / "catalog" / "toy"
-    build_catalog(store, split, encoder, cat_dir, head=head, model_name="toy", n_bank=50, n_map=100)
+    build_catalog(
+        store,
+        split,
+        encoder,
+        cat_dir,
+        head=head,
+        head_encoder=head_encoder,
+        model_name="toy",
+        head_model_name="toy_head",
+        n_bank=50,
+        n_map=100,
+    )
 
     app = create_app(
         AppConfig(
@@ -77,6 +96,7 @@ def client(tmp_path_factory):
             cutout_dir=cutouts,
             encoder_ckpt=enc_dir / "encoder.pt",
             head_ckpt=head_path,
+            head_encoder_ckpt=head_enc_dir / "encoder.pt",
             artifacts_dir=root / "artifacts",
             feedback_db=root / "feedback.sqlite",
         )
@@ -133,6 +153,14 @@ def test_feedback_csv(client):
     assert any(line.startswith("5,") and ",artefact," in line for line in lines[1:])
 
 
+def test_artefact_probs_match_live_head(client):
+    stored = client.get("/api/objects/3").json()["artefact_probs"]
+    live = client.post("/api/try", json={"gid": 3, "injection": "none"}).json()["artefact_probs"]
+    assert set(stored) == set(CLASSES)
+    for c in CLASSES:
+        assert abs(stored[c] - live[c]) < 1e-3
+
+
 def test_map(client):
     r = client.get("/api/map").json()
     assert len(r["gid"]) == len(r["x"]) == len(r["y"]) == len(r["pct"]) > 0
@@ -183,3 +211,10 @@ def test_feedback_store_counts(tmp_path):
     fb.set(2, "artefact")
     assert fb.counts()["normal"] == 1 and fb.counts()["artefact"] == 1
     assert fb.many([1, 2, 3]) == {1: "normal", 2: "artefact"}
+
+
+def test_artefact_class_needs_confidence():
+    from romanwatch.catalog import assign_artefact_class
+
+    proba = np.array([[0.05, 0.95, 0, 0, 0], [0.3, 0.6, 0.1, 0, 0], [0.9, 0.1, 0, 0, 0]])
+    assert list(assign_artefact_class(proba)) == ["cosmic_ray", "clean", "clean"]

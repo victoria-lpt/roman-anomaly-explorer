@@ -46,6 +46,12 @@ export function methodLabel(name: string): string {
   return name;
 }
 
+/** Short form of an encoder run name, e.g. "standard s1". */
+export function shortModel(name: string): string {
+  const m = name.match(/^simclr_(physics|standard)_s(\d+)$/);
+  return m ? `${m[1]} s${m[2]}` : name;
+}
+
 export const fmtInt = (n: number) => n.toLocaleString("en-US");
 export const fmtPct = (p: number, digits = 1) => `${p.toFixed(digits)}%`;
 

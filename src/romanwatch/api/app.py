@@ -45,6 +45,7 @@ class AppConfig:
     artifacts_dir: Path
     feedback_db: Path
     frontend_dir: Path | None = None
+    head_encoder_ckpt: Path | None = None  # encoder the artefact head was trained on
 
 
 class TryRequest(BaseModel):
@@ -74,8 +75,13 @@ class State:
         if len(self.store) != len(self.cat):
             raise RuntimeError("catalog and cutout store are out of sync; rebuild the catalog")
         self.encoder = load_encoder(cfg.encoder_ckpt)
+        self.head_encoder = (
+            load_encoder(cfg.head_encoder_ckpt)
+            if cfg.head_encoder_ckpt and cfg.head_encoder_ckpt != cfg.encoder_ckpt
+            else self.encoder
+        )
         self.head = (
-            load_head(cfg.head_ckpt, self.encoder.dim)
+            load_head(cfg.head_ckpt, self.head_encoder.dim)
             if cfg.head_ckpt and cfg.head_ckpt.exists()
             else None
         )
@@ -194,11 +200,8 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "split": r["split"],
             "truth_type": r["truth_type"],
         }
-        if st.head is not None:
-            proba = predict_proba(st.head, st.emb[gid : gid + 1])[0]
-            out["artefact_probs"] = {
-                c: round(float(p), 4) for c, p in zip(CLASSES, proba, strict=True)
-            }
+        if "p_clean" in r.index:
+            out["artefact_probs"] = {c: round(float(r[f"p_{c}"]), 4) for c in CLASSES}
         return out
 
     @app.get("/api/objects/{gid}/image.png")
@@ -294,7 +297,8 @@ def create_app(cfg: AppConfig) -> FastAPI:
             "neighbours": st.neighbours(vec[0], 8),
         }
         if st.head is not None:
-            proba = predict_proba(st.head, vec)[0]
+            hvec = vec if st.head_encoder is st.encoder else embed(st.head_encoder, stamp[None])
+            proba = predict_proba(st.head, hvec)[0]
             out["artefact_probs"] = {
                 c: round(float(p), 4) for c, p in zip(CLASSES, proba, strict=True)
             }

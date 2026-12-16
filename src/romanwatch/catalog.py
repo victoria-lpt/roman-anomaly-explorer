@@ -26,6 +26,10 @@ from romanwatch.train.ssl import embed
 
 log = logging.getLogger(__name__)
 
+# The artefact head is trained on balanced classes, but real artefacts are rare, so a plain
+# argmax flags far too many ordinary objects. Only call an artefact when the head is confident.
+ARTEFACT_MIN_PROB = 0.9
+
 CATALOG_COLUMNS = [
     "gid",
     "shard",
@@ -66,6 +70,13 @@ class CatalogPaths:
         return self.root / "meta.json"
 
 
+def assign_artefact_class(proba: np.ndarray, min_prob: float = ARTEFACT_MIN_PROB) -> np.ndarray:
+    """Most likely class, falling back to "clean" unless an artefact class reaches min_prob."""
+    best = proba.argmax(1)
+    confident = proba[np.arange(len(proba)), best] >= min_prob
+    return np.where(confident, np.array(CLASSES)[best], CLASSES[0])
+
+
 def embed_all(encoder: Encoder, store: CutoutStore, batch: int = 4096) -> np.ndarray:
     out = []
     for s in range(0, len(store), batch):
@@ -102,7 +113,9 @@ def build_catalog(
     encoder: Encoder,
     out_dir: Path,
     head: ArtefactHead | None = None,
+    head_encoder: Encoder | None = None,
     model_name: str = "",
+    head_model_name: str = "",
     n_bank: int = 50000,
     n_map: int = 40000,
     k: int = 10,
@@ -123,14 +136,17 @@ def build_catalog(
     cat["anomaly_pct"] = (pd.Series(scores).rank(pct=True) * 100).to_numpy(np.float32)
 
     if head is not None:
-        proba = predict_proba(head, emb)
-        cat["artefact_class"] = np.array(CLASSES)[proba.argmax(1)]
+        # The artefact head may sit on a different encoder than the anomaly score: each
+        # encoder is used for what it does best.
+        head_emb = emb if head_encoder is None else embed_all(head_encoder, store)
+        proba = predict_proba(head, head_emb)
+        cat["artefact_class"] = assign_artefact_class(proba)
         cat["artefact_prob"] = proba.max(1).astype(np.float32)
-        cat["clean_prob"] = proba[:, 0].astype(np.float32)
+        for i, c in enumerate(CLASSES):
+            cat[f"p_{c}"] = proba[:, i].astype(np.float32)
     else:
         cat["artefact_class"] = "clean"
         cat["artefact_prob"] = np.float32(1.0)
-        cat["clean_prob"] = np.float32(1.0)
 
     # UMAP subset: random sample + all top-1% anomalies so they are visible on the map
     rng = np.random.default_rng(seed)
@@ -151,6 +167,7 @@ def build_catalog(
         json.dumps(
             {
                 "model": model_name,
+                "head_model": (head_model_name or model_name) if head is not None else None,
                 "n_objects": len(cat),
                 "n_bank": len(bank),
                 "k": k,

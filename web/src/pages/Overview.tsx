@@ -5,7 +5,7 @@ import { TileGrid } from "../components/CutoutTile";
 import ScatterCanvas, { type ScatterPoint } from "../components/ScatterCanvas";
 import { ErrorBox, PageHeader, Spinner, Stat } from "../components/ui";
 import { api, type ArtefactClass } from "../lib/api";
-import { ARTEFACT_COLOR, ARTEFACT_LABEL, fmtInt, methodLabel, timeAgo } from "../lib/format";
+import { ARTEFACT_COLOR, ARTEFACT_LABEL, fmtInt, methodLabel, shortModel, timeAgo } from "../lib/format";
 
 export default function Overview() {
   const q = useQuery({ queryKey: ["overview"], queryFn: api.overview });
@@ -42,8 +42,12 @@ export default function Overview() {
         <Stat label="Exposures" value={fmtInt(d.n_exposures)} hint="Roman WFI detectors, H158" />
         <Stat
           label="Model"
-          value={<span className="text-lg">{methodLabel(d.model.model)}</span>}
-          hint={`built ${d.model.built_at}`}
+          value={<span className="text-lg">{d.model.model.startsWith("simclr") ? "SimCLR" : methodLabel(d.model.model)}</span>}
+          hint={
+            d.model.head_model && d.model.head_model !== d.model.model
+              ? `anomalies: ${shortModel(d.model.model)} · artefacts: ${shortModel(d.model.head_model)}`
+              : `built ${d.model.built_at}`
+          }
         />
         <Stat
           label="Last ingest"

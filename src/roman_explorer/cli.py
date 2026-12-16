@@ -1,4 +1,4 @@
-"""Command-line entry point: `romanwatch <command>`."""
+"""Command-line entry point: `roman-explorer <command>`."""
 
 from __future__ import annotations
 
@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from romanwatch.config import REPO_ROOT, load_config
-from romanwatch.process.cutouts import dir_size_bytes
+from roman_explorer.config import REPO_ROOT, load_config
+from roman_explorer.process.cutouts import dir_size_bytes
 
 REPO_ARTIFACTS = REPO_ROOT / "artifacts" / "baselines"
 
 
 def _ingest_sim(args: argparse.Namespace) -> None:
-    from romanwatch.ingest.pipeline import run_ingest
+    from roman_explorer.ingest.pipeline import run_ingest
 
     cfg = load_config(args.config)
     run_ingest(
@@ -52,8 +52,8 @@ def _load_split(cfg, store) -> pd.Series:
 
 
 def _prepare(args: argparse.Namespace) -> None:
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.data.splits import assign_splits, split_report
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.data.splits import assign_splits, split_report
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -64,8 +64,8 @@ def _prepare(args: argparse.Namespace) -> None:
 
 
 def _benchmark(args: argparse.Namespace) -> None:
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.eval.benchmark import build_benchmark, save_benchmark
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.eval.benchmark import build_benchmark, save_benchmark
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -82,10 +82,10 @@ def _baseline(args: argparse.Namespace) -> None:
     import mlflow
     import numpy as np
 
-    from romanwatch import tracking
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.eval.run import evaluate
-    from romanwatch.models.baselines import BASELINES
+    from roman_explorer import tracking
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.eval.run import evaluate
+    from roman_explorer.models.baselines import BASELINES
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -129,10 +129,10 @@ def _print_eval(name: str, results: dict) -> None:
 def _train_encoder(args: argparse.Namespace) -> None:
     import mlflow
 
-    from romanwatch import tracking
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.eval.encoder_eval import evaluate_encoder, monitor_set
-    from romanwatch.train.ssl import SSLConfig, train_ssl
+    from roman_explorer import tracking
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.eval.encoder_eval import evaluate_encoder, monitor_set
+    from roman_explorer.train.ssl import SSLConfig, train_ssl
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -174,11 +174,11 @@ def _eval_encoder(args: argparse.Namespace) -> None:
     import mlflow
     import torch
 
-    from romanwatch import tracking
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.eval.encoder_eval import evaluate_encoder
-    from romanwatch.models.encoder import Encoder
-    from romanwatch.train.ssl import load_encoder
+    from roman_explorer import tracking
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.eval.encoder_eval import evaluate_encoder
+    from roman_explorer.models.encoder import Encoder
+    from roman_explorer.train.ssl import load_encoder
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -207,12 +207,12 @@ def _artefact_head(args: argparse.Namespace) -> None:
     import numpy as np
     import torch
 
-    from romanwatch import tracking
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.eval.benchmark import load_benchmark
-    from romanwatch.models.baselines import PixelPCA
-    from romanwatch.train.artefact_head import build_training_set, evaluate_head, train_head
-    from romanwatch.train.ssl import embed, load_encoder
+    from roman_explorer import tracking
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.eval.benchmark import load_benchmark
+    from roman_explorer.models.baselines import PixelPCA
+    from roman_explorer.train.artefact_head import build_training_set, evaluate_head, train_head
+    from roman_explorer.train.ssl import embed, load_encoder
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -253,9 +253,9 @@ def _artefact_head(args: argparse.Namespace) -> None:
 
 
 def _build_catalog(args: argparse.Namespace) -> None:
-    from romanwatch.catalog import build_catalog, load_head
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.train.ssl import load_encoder
+    from roman_explorer.catalog import build_catalog, load_head
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.train.ssl import load_encoder
 
     cfg = load_config(args.config)
     store = CutoutStore(cfg.cutout_dir)
@@ -286,7 +286,7 @@ def _build_catalog(args: argparse.Namespace) -> None:
 
 
 def _monitor(args: argparse.Namespace) -> None:
-    from romanwatch.monitor.run import (
+    from roman_explorer.monitor.run import (
         backfill_previews,
         real_cutout_dir,
         rebuild_catalog,
@@ -325,8 +325,8 @@ def _monitor(args: argparse.Namespace) -> None:
 def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
-    from romanwatch.api.app import AppConfig, create_app
-    from romanwatch.api.monitor_jobs import MonitorSettings
+    from roman_explorer.api.app import AppConfig, create_app
+    from roman_explorer.api.monitor_jobs import MonitorSettings
 
     cfg = load_config(args.config)
     cat_dir = cfg.data_path / "catalog" / args.catalog
@@ -359,7 +359,7 @@ def _serve(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(prog="romanwatch")
+    parser = argparse.ArgumentParser(prog="roman-explorer")
     parser.add_argument("--config", default=None, help="YAML config path")
     sub = parser.add_subparsers(required=True)
 

@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from romanwatch.catalog import (
+from roman_explorer.catalog import (
     CATALOG_COLUMNS,
     CatalogPaths,
     embed_all,
@@ -33,10 +33,10 @@ from romanwatch.catalog import (
     load_head,
     umap_coords,
 )
-from romanwatch.data.dataset import CutoutStore
-from romanwatch.eval.knn import KNNScorer, l2_normalise
-from romanwatch.models.encoder import Encoder
-from romanwatch.train.artefact_head import CLASSES, ArtefactHead, predict_proba
+from roman_explorer.data.dataset import CutoutStore
+from roman_explorer.eval.knn import KNNScorer, l2_normalise
+from roman_explorer.models.encoder import Encoder
+from roman_explorer.train.artefact_head import CLASSES, ArtefactHead, predict_proba
 
 log = logging.getLogger(__name__)
 

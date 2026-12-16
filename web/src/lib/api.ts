@@ -1,4 +1,4 @@
-// Typed client for the Roman Watch API. Every call goes through `api`, so the static demo can
+// Typed client for the Roman Anomaly Explorer API. Every call goes through `api`, so the static demo can
 // swap in an implementation backed by bundled files without touching the pages.
 
 export type ArtefactClass = "clean" | "cosmic_ray" | "trail" | "hot_column" | "spike";

@@ -1485,7 +1485,7 @@ wheels = [
 ]
 
 [[package]]
-name = "roman-watch"
+name = "roman-anomaly-explorer"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

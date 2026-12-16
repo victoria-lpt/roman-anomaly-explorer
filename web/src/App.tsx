@@ -38,7 +38,7 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
           <NavLink to="/" className="flex items-center gap-2.5">
             <Logo />
-            <span className="text-[15px] font-semibold tracking-tight">Roman Watch</span>
+            <span className="text-[15px] font-semibold tracking-tight">Roman Anomaly Explorer</span>
           </NavLink>
           <nav className="-mx-2 flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-1 sm:gap-1">
             {NAV.map((n) => (
@@ -81,6 +81,7 @@ export default function App() {
         </Routes>
       </main>
       <footer className="border-t border-space-800 py-5 text-center text-xs text-ink-500">
+        <span className="text-ink-300">Nancy Grace Roman Anomaly Explorer</span> ·{" "}
         {source === "real"
           ? "Real Roman WFI images from MAST, scored by models trained on simulation."
           : "Simulated Roman Wide-Area Survey (OpenUniverse 2024)."}{" "}

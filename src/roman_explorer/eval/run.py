@@ -10,8 +10,8 @@ import mlflow
 import numpy as np
 import pandas as pd
 
-from romanwatch.eval.benchmark import load_benchmark
-from romanwatch.eval.metrics import per_type_metrics, recovery_curve, summary_metrics
+from roman_explorer.eval.benchmark import load_benchmark
+from roman_explorer.eval.metrics import per_type_metrics, recovery_curve, summary_metrics
 
 STRENGTH_BINS = np.geomspace(2.0, 100.0, 9)
 

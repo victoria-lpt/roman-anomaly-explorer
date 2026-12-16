@@ -11,8 +11,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from romanwatch.config import load_config
-from romanwatch.eval.benchmark import load_benchmark
+from roman_explorer.config import load_config
+from roman_explorer.eval.benchmark import load_benchmark
 
 
 def main() -> None:

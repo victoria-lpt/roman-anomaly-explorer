@@ -18,7 +18,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-from romanwatch.data.transforms import ASINH_SCALE, ASINH_SOFTENING
+from roman_explorer.data.transforms import ASINH_SCALE, ASINH_SOFTENING
 
 
 def asinh_stretch(x: torch.Tensor) -> torch.Tensor:

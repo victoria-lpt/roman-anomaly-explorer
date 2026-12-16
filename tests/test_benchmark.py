@@ -2,13 +2,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from romanwatch.data.dataset import label_kind
-from romanwatch.data.splits import assign_splits, split_report
-from romanwatch.data.transforms import to_model_input
-from romanwatch.eval.knn import KNNScorer
-from romanwatch.eval.metrics import per_type_metrics, recovery_curve, summary_metrics
-from romanwatch.models.baselines import PCAKNN, PCAIsolationForest
-from romanwatch.synth import inject
+from roman_explorer.data.dataset import label_kind
+from roman_explorer.data.splits import assign_splits, split_report
+from roman_explorer.data.transforms import to_model_input
+from roman_explorer.eval.knn import KNNScorer
+from roman_explorer.eval.metrics import per_type_metrics, recovery_curve, summary_metrics
+from roman_explorer.models.baselines import PCAKNN, PCAIsolationForest
+from roman_explorer.synth import inject
 
 
 def _index(n_cells=20, per_cell=50, seed=0):

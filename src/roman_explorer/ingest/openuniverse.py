@@ -24,7 +24,7 @@ import pandas as pd
 import requests
 from astropy.io import fits
 
-from romanwatch.config import SourceConfig
+from roman_explorer.config import SourceConfig
 
 N_SCA = 18
 TRUTH_COLUMNS = [

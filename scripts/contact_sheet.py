@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from romanwatch.config import load_config
+from roman_explorer.config import load_config
 
 
 def main() -> None:

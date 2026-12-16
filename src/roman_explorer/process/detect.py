@@ -13,7 +13,7 @@ from photutils.segmentation import SourceCatalog, detect_sources, make_2dgaussia
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 
-from romanwatch.config import DetectionConfig
+from roman_explorer.config import DetectionConfig
 
 
 @dataclass

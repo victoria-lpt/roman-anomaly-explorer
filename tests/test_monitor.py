@@ -8,17 +8,17 @@ import torch
 from fastapi.testclient import TestClient
 from test_api import _make_shards
 
-from romanwatch.api.app import AppConfig, create_app
-from romanwatch.catalog import build_catalog
-from romanwatch.config import load_config
-from romanwatch.data.dataset import CutoutStore
-from romanwatch.models.encoder import Encoder
-from romanwatch.monitor import run as monitor_run
-from romanwatch.monitor.catalog import build_real_catalog, predict_kind
-from romanwatch.monitor.mast import RomanImage, choose
-from romanwatch.monitor.reader import read_cal
-from romanwatch.monitor.run import MonitorState, process_image, real_cutout_dir, run_monitor
-from romanwatch.process.cutouts import write_shard
+from roman_explorer.api.app import AppConfig, create_app
+from roman_explorer.catalog import build_catalog
+from roman_explorer.config import load_config
+from roman_explorer.data.dataset import CutoutStore
+from roman_explorer.models.encoder import Encoder
+from roman_explorer.monitor import run as monitor_run
+from roman_explorer.monitor.catalog import build_real_catalog, predict_kind
+from roman_explorer.monitor.mast import RomanImage, choose
+from roman_explorer.monitor.reader import read_cal
+from roman_explorer.monitor.run import MonitorState, process_image, real_cutout_dir, run_monitor
+from roman_explorer.process.cutouts import write_shard
 
 
 def _img(name, program="1006"):
@@ -189,7 +189,7 @@ def test_real_cutout_dir_is_under_data(tmp_path):
 
 
 def test_inpaint_fills_holes():
-    from romanwatch.process.detect import inpaint
+    from roman_explorer.process.detect import inpaint
 
     img = np.ones((40, 40), np.float32) * 5
     bad = np.zeros_like(img, bool)
@@ -202,9 +202,9 @@ def test_inpaint_fills_holes():
 def test_check_and_fetch_buttons(tmp_path, monkeypatch):
     import time as _time
 
-    from romanwatch.api import monitor_jobs
-    from romanwatch.api.monitor_jobs import MonitorSettings
-    from romanwatch.monitor.run import rebuild_catalog
+    from roman_explorer.api import monitor_jobs
+    from roman_explorer.api.monitor_jobs import MonitorSettings
+    from roman_explorer.monitor.run import rebuild_catalog
 
     torch.manual_seed(0)
     cfg = load_config().model_copy(update={"data_dir": tmp_path})
@@ -247,7 +247,7 @@ def test_check_and_fetch_buttons(tmp_path, monkeypatch):
         runs=[{"run_id": 1, "at": "2026-12-11T00:00:00", "processed": [first], "cutouts": 60}],
     ).save(cfg)
     rebuild_catalog(cfg, "toy", artifacts)
-    from romanwatch.monitor.previews import write_preview
+    from roman_explorer.monitor.previews import write_preview
 
     write_preview(tmp_path / "previews", first, np.random.default_rng(0).normal(size=(256, 256)))
 

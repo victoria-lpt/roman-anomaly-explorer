@@ -17,12 +17,12 @@ import numpy as np
 import pandas as pd
 import torch
 
-from romanwatch.data.dataset import CutoutStore
-from romanwatch.eval.encoder_eval import train_gids
-from romanwatch.eval.knn import KNNScorer, l2_normalise
-from romanwatch.models.encoder import Encoder
-from romanwatch.train.artefact_head import CLASSES, ArtefactHead, predict_proba
-from romanwatch.train.ssl import embed
+from roman_explorer.data.dataset import CutoutStore
+from roman_explorer.eval.encoder_eval import train_gids
+from roman_explorer.eval.knn import KNNScorer, l2_normalise
+from roman_explorer.models.encoder import Encoder
+from roman_explorer.train.artefact_head import CLASSES, ArtefactHead, predict_proba
+from roman_explorer.train.ssl import embed
 
 log = logging.getLogger(__name__)
 

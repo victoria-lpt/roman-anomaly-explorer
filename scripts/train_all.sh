@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs
-run() { echo "== $(date '+%F %T') $*"; nice -n 10 uv run romanwatch "$@"; }
+run() { echo "== $(date '+%F %T') $*"; nice -n 10 uv run roman-explorer "$@"; }
 encoder() {  # encoder <augment> <seed>
   local name="simclr_$1_s$2"
   if [[ -f "artifacts/encoder/$name/eval/test_summary.json" ]]; then

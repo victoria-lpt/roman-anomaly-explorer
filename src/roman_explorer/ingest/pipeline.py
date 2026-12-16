@@ -13,8 +13,8 @@ import numpy as np
 from astropy.wcs import WCS
 from astropy_healpix import HEALPix
 
-from romanwatch.config import Config
-from romanwatch.ingest.openuniverse import (
+from roman_explorer.config import Config
+from roman_explorer.ingest.openuniverse import (
     ExposureRef,
     MissingInArchive,
     fetch_exposure,
@@ -22,8 +22,14 @@ from romanwatch.ingest.openuniverse import (
     sample_exposures,
     set_rate_limit,
 )
-from romanwatch.process.cutouts import dir_size_bytes, extract, in_bounds, shard_exists, write_shard
-from romanwatch.process.detect import detect, match_truth
+from roman_explorer.process.cutouts import (
+    dir_size_bytes,
+    extract,
+    in_bounds,
+    shard_exists,
+    write_shard,
+)
+from roman_explorer.process.detect import detect, match_truth
 
 log = logging.getLogger(__name__)
 

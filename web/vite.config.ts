@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { "/api": process.env.ROMANWATCH_API ?? "http://127.0.0.1:8790" },
+    proxy: { "/api": process.env.ROMAN_EXPLORER_API ?? "http://127.0.0.1:8790" },
   },
 });

@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from romanwatch.api.render import _LUT, normalise
+from roman_explorer.api.render import _LUT, normalise
 
 PREVIEW_PX = 2048
 MAST_PREVIEW_SHAPE = (4088, 4088)  # MAST's _preview.png covers the full calibrated detector
@@ -69,6 +69,6 @@ def save_mast_preview(preview_dir: Path, exposure_id: str, png_bytes: bytes) -> 
 def mast_preview_url(exposure_id: str) -> str:
     from urllib.parse import quote
 
-    from romanwatch.monitor.mast import MAST_RETRIEVE
+    from roman_explorer.monitor.mast import MAST_RETRIEVE
 
     return MAST_RETRIEVE + quote(f"{exposure_id}/{exposure_id}_preview.png", safe="")

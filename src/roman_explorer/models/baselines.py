@@ -14,8 +14,8 @@ import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 
-from romanwatch.data.transforms import to_model_input
-from romanwatch.eval.knn import KNNScorer
+from roman_explorer.data.transforms import to_model_input
+from roman_explorer.eval.knn import KNNScorer
 
 
 def _flat(stamps: np.ndarray) -> np.ndarray:

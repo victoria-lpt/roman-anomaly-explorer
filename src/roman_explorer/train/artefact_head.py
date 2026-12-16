@@ -15,8 +15,8 @@ import torch
 from sklearn.metrics import classification_report, confusion_matrix
 from torch import nn
 
-from romanwatch.data.dataset import SPIKE_DIST, CutoutStore
-from romanwatch.synth import inject
+from roman_explorer.data.dataset import SPIKE_DIST, CutoutStore
+from roman_explorer.synth import inject
 
 CLASSES = ("clean", "cosmic_ray", "trail", "hot_column", "spike")
 INJECTORS = {

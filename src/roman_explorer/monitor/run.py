@@ -20,18 +20,18 @@ import astropy.units as u
 import numpy as np
 from astropy_healpix import HEALPix
 
-from romanwatch.config import REPO_ROOT, Config
-from romanwatch.ingest.openuniverse import _stream, set_rate_limit
-from romanwatch.monitor.mast import RomanImage, choose, query_new
-from romanwatch.monitor.previews import (
+from roman_explorer.config import REPO_ROOT, Config
+from roman_explorer.ingest.openuniverse import _stream, set_rate_limit
+from roman_explorer.monitor.mast import RomanImage, choose, query_new
+from roman_explorer.monitor.previews import (
     has_preview,
     mast_preview_url,
     save_mast_preview,
     write_preview,
 )
-from romanwatch.monitor.reader import RealImage, read_cal
-from romanwatch.process.cutouts import dir_size_bytes, extract, in_bounds, write_shard
-from romanwatch.process.detect import detect
+from roman_explorer.monitor.reader import RealImage, read_cal
+from roman_explorer.process.cutouts import dir_size_bytes, extract, in_bounds, write_shard
+from roman_explorer.process.detect import detect
 
 log = logging.getLogger(__name__)
 
@@ -256,10 +256,10 @@ def rebuild_catalog(
     cfg: Config, sim_catalog: str = "final", artifacts_dir: Path = REPO_ROOT / "artifacts"
 ):
     """Rescore every real cutout into the ``real`` catalog with the sim catalog's models."""
-    from romanwatch.catalog import load_head
-    from romanwatch.data.dataset import CutoutStore
-    from romanwatch.monitor.catalog import build_real_catalog
-    from romanwatch.train.ssl import load_encoder
+    from roman_explorer.catalog import load_head
+    from roman_explorer.data.dataset import CutoutStore
+    from roman_explorer.monitor.catalog import build_real_catalog
+    from roman_explorer.train.ssl import load_encoder
 
     sim_dir = cfg.data_path / "catalog" / sim_catalog
     meta = json.loads((sim_dir / "meta.json").read_text())

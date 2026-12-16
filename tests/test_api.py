@@ -4,14 +4,14 @@ import pytest
 import torch
 from fastapi.testclient import TestClient
 
-from romanwatch.api.app import AppConfig, collect_insights, create_app
-from romanwatch.api.feedback import FeedbackStore
-from romanwatch.api.render import normalise, render_png
-from romanwatch.catalog import build_catalog
-from romanwatch.data.dataset import CutoutStore
-from romanwatch.models.encoder import Encoder
-from romanwatch.process.cutouts import write_shard
-from romanwatch.train.artefact_head import CLASSES, train_head
+from roman_explorer.api.app import AppConfig, collect_insights, create_app
+from roman_explorer.api.feedback import FeedbackStore
+from roman_explorer.api.render import normalise, render_png
+from roman_explorer.catalog import build_catalog
+from roman_explorer.data.dataset import CutoutStore
+from roman_explorer.models.encoder import Encoder
+from roman_explorer.process.cutouts import write_shard
+from roman_explorer.train.artefact_head import CLASSES, train_head
 
 
 def _make_shards(cutout_dir, n_shards=3, per=60, seed=0):
@@ -214,7 +214,7 @@ def test_feedback_store_counts(tmp_path):
 
 
 def test_artefact_class_needs_confidence():
-    from romanwatch.catalog import assign_artefact_class
+    from roman_explorer.catalog import assign_artefact_class
 
     proba = np.array([[0.05, 0.95, 0, 0, 0], [0.3, 0.6, 0.1, 0, 0], [0.9, 0.1, 0, 0, 0]])
     assert list(assign_artefact_class(proba)) == ["cosmic_ray", "clean", "clean"]

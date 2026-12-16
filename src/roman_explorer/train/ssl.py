@@ -13,8 +13,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from romanwatch.models.encoder import Encoder, ProjectionHead, count_params
-from romanwatch.train.augment import AUGMENTATIONS, asinh_stretch
+from roman_explorer.models.encoder import Encoder, ProjectionHead, count_params
+from roman_explorer.train.augment import AUGMENTATIONS, asinh_stretch
 
 log = logging.getLogger(__name__)
 

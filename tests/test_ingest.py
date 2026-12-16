@@ -2,16 +2,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from romanwatch.config import DetectionConfig, load_config
-from romanwatch.ingest.openuniverse import ExposureRef, parse_truth, sample_exposures
-from romanwatch.process.cutouts import (
+from roman_explorer.config import DetectionConfig, load_config
+from roman_explorer.ingest.openuniverse import ExposureRef, parse_truth, sample_exposures
+from roman_explorer.process.cutouts import (
     extract,
     in_bounds,
     shard_exists,
     shard_paths,
     write_shard,
 )
-from romanwatch.process.detect import bright_source_distance, detect, match_truth
+from roman_explorer.process.detect import bright_source_distance, detect, match_truth
 
 
 def _gaussian_image(shape, sources, sigma_noise=10.0, bkg=80.0, seed=0):
@@ -127,7 +127,7 @@ def test_write_shard_roundtrip(tmp_path):
 
 
 def test_get_raises_missing_without_retry(monkeypatch):
-    import romanwatch.ingest.openuniverse as ou
+    import roman_explorer.ingest.openuniverse as ou
 
     calls = []
 
@@ -153,7 +153,7 @@ def test_sample_exposures_prefix_stable():
 def test_stream_respects_rate_limit(monkeypatch):
     import time
 
-    import romanwatch.ingest.openuniverse as ou
+    import roman_explorer.ingest.openuniverse as ou
 
     payload = [b"x" * 65536] * 8  # 512 KiB
 

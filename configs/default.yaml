@@ -1,4 +1,4 @@
-# Roman Watch default configuration. Paths are relative to the repository root.
+# Roman Anomaly Explorer default configuration. Paths are relative to the repository root.
 data_dir: data
 disk_cap_gb: 10.0
 

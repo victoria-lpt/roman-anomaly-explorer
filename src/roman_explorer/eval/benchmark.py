@@ -18,8 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from romanwatch.data.dataset import SPIKE_DIST, CutoutStore
-from romanwatch.synth import inject
+from roman_explorer.data.dataset import SPIKE_DIST, CutoutStore
+from roman_explorer.synth import inject
 
 AMP_RANGE = {"anomaly": (2.0, 50.0), "artefact": (3.0, 100.0)}
 

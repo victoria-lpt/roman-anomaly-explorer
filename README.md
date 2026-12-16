@@ -1,9 +1,9 @@
-# Roman Watch
+# Nancy Grace Roman Anomaly Explorer
 
 Find the unusual things in Nancy Grace Roman Space Telescope images.
 
-Roman Watch cuts Roman Wide Field Instrument images into small stamps around every detected
-source and ranks them by how unusual they look: odd galaxy shapes, close pairs, arcs, and
+It cuts Wide Field Instrument images into small stamps around every detected source and ranks
+them by how unusual they look: odd galaxy shapes, close pairs, arcs, and
 instrument artefacts such as satellite trails or diffraction spikes. Rankings are suggestions
 for a closer look, not discoveries.
 
@@ -13,11 +13,11 @@ for a closer look, not discoveries.
 
 ```bash
 uv sync
-uv run romanwatch ingest-sim -n 20 --max-mbps 4   # stream simulated exposures into cutouts
-uv run romanwatch stats                           # what's on disk
-uv run romanwatch prepare                         # sky-region train/val/test splits
-uv run romanwatch benchmark                       # build the injection benchmark
-uv run romanwatch baseline                        # score the benchmark with the baselines
+uv run roman-explorer ingest-sim -n 20 --max-mbps 4   # stream simulated exposures into cutouts
+uv run roman-explorer stats                           # what's on disk
+uv run roman-explorer prepare                         # sky-region train/val/test splits
+uv run roman-explorer benchmark                       # build the injection benchmark
+uv run roman-explorer baseline                        # score the benchmark with the baselines
 ```
 
 Images are streamed and discarded after cutting, so disk use stays small (about 1.3 GB for
@@ -41,8 +41,8 @@ Images are streamed and discarded after cutting, so disk use stays small (about 
    brightness), which keeps the sharp details artefacts are made of.
 
 ```bash
-uv run romanwatch train-encoder --augment standard   # ~1 h on an 8-core CPU, then evaluates
-uv run romanwatch artefact-head --ckpt artifacts/encoder/simclr_physics_s0/encoder.pt
+uv run roman-explorer train-encoder --augment standard   # ~1 h on an 8-core CPU, then evaluates
+uv run roman-explorer artefact-head --ckpt artifacts/encoder/simclr_physics_s0/encoder.pt
 ```
 
 On the held-out sky region the encoder finds injected anomalies with an AUROC of 0.76 ± 0.01
@@ -53,11 +53,11 @@ On the held-out sky region the encoder finds injected anomalies with an AUROC of
 ## Web app
 
 ```bash
-uv run romanwatch build-catalog --name final \
+uv run roman-explorer build-catalog --name final \
     --ckpt artifacts/encoder/simclr_standard_s0/encoder.pt \
     --head artifacts/artefact_head/simclr_physics_s0/head.pt
 (cd web && npm install && npm run build)
-uv run romanwatch serve --catalog final          # http://127.0.0.1:8790
+uv run roman-explorer serve --catalog final          # http://127.0.0.1:8790
 ```
 
 Browse the most unusual objects, open any object to see similar ones and give feedback, explore
@@ -75,9 +75,9 @@ The monitor checks for new calibrated F158 detector images, fetches a few per ru
 images afterwards.
 
 ```bash
-uv run romanwatch monitor --dry-run          # what's new, without downloading
-uv run romanwatch monitor --images 3         # fetch and score up to 3 new images
-uv run romanwatch serve --catalog real       # browse them; "New since last run" filter
+uv run roman-explorer monitor --dry-run          # what's new, without downloading
+uv run roman-explorer monitor --images 3         # fetch and score up to 3 new images
+uv run roman-explorer serve --catalog real       # browse them; "New since last run" filter
 ```
 
 In the app, the overview has **Check for new data** and **Fetch** buttons that do the same,

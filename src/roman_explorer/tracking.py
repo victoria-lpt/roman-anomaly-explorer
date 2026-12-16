@@ -12,7 +12,7 @@ from pathlib import Path
 
 import mlflow
 
-from romanwatch.config import REPO_ROOT
+from roman_explorer.config import REPO_ROOT
 
 
 def setup(experiment: str) -> None:

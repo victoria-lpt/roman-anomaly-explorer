@@ -1,4 +1,4 @@
-"""FastAPI backend for the Roman Watch web app.
+"""FastAPI backend for the Roman Anomaly Explorer web app.
 
 All heavy work (embedding, scoring, UMAP) happens once in ``build_catalog``; the API only
 reads the catalog, renders cutouts, runs similarity search, and scores "Try It" requests live
@@ -21,16 +21,16 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from romanwatch.api.feedback import LABELS, FeedbackStore
-from romanwatch.api.monitor_jobs import MAX_IMAGES, MonitorJobs, MonitorSettings
-from romanwatch.api.render import STRETCHES, render_png
-from romanwatch.catalog import CatalogPaths, load_head
-from romanwatch.data.dataset import CutoutStore
-from romanwatch.eval.knn import KNNScorer, l2_normalise
-from romanwatch.monitor.previews import preview_paths, read_preview_meta
-from romanwatch.synth import inject
-from romanwatch.train.artefact_head import CLASSES, predict_proba
-from romanwatch.train.ssl import embed, load_encoder
+from roman_explorer.api.feedback import LABELS, FeedbackStore
+from roman_explorer.api.monitor_jobs import MAX_IMAGES, MonitorJobs, MonitorSettings
+from roman_explorer.api.render import STRETCHES, render_png
+from roman_explorer.catalog import CatalogPaths, load_head
+from roman_explorer.data.dataset import CutoutStore
+from roman_explorer.eval.knn import KNNScorer, l2_normalise
+from roman_explorer.monitor.previews import preview_paths, read_preview_meta
+from roman_explorer.synth import inject
+from roman_explorer.train.artefact_head import CLASSES, predict_proba
+from roman_explorer.train.ssl import embed, load_encoder
 
 Injection = Literal["none", "arc", "merger", "point_on_galaxy", "trail", "cosmic_ray", "hot_column"]
 Stretch = Literal["asinh", "linear", "log"]
@@ -183,7 +183,11 @@ def domain_by_run(cat: pd.DataFrame) -> list[dict]:
 
 
 def create_app(cfg: AppConfig) -> FastAPI:
-    app = FastAPI(title="Roman Watch", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(
+        title="Nancy Grace Roman Anomaly Explorer",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
     st = State(cfg)
 
     @lru_cache(maxsize=4096)
@@ -399,7 +403,9 @@ def create_app(cfg: AppConfig) -> FastAPI:
         return Response(
             out.to_csv(index=False, float_format="%.6g"),
             media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="roman-watch-feedback.csv"'},
+            headers={
+                "Content-Disposition": 'attachment; filename="roman-anomaly-explorer-feedback.csv"'
+            },
         )
 
     @app.get("/api/map")

@@ -7,11 +7,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from romanwatch.data.dataset import SPIKE_DIST, CutoutStore
-from romanwatch.eval.knn import KNNScorer
-from romanwatch.eval.run import evaluate
-from romanwatch.models.encoder import Encoder
-from romanwatch.train.ssl import embed
+from roman_explorer.data.dataset import SPIKE_DIST, CutoutStore
+from roman_explorer.eval.knn import KNNScorer
+from roman_explorer.eval.run import evaluate
+from roman_explorer.models.encoder import Encoder
+from roman_explorer.train.ssl import embed
 
 
 def train_gids(store: CutoutStore, split: pd.Series, n: int, seed: int) -> np.ndarray:

@@ -1,7 +1,7 @@
 """Check MAST and fetch new Roman images from the web app.
 
 Checking is a small metadata query. Fetching runs the same capped download as
-``romanwatch monitor`` in a background thread, one job at a time, then rescores the catalog
+``roman-explorer monitor`` in a background thread, one job at a time, then rescores the catalog
 and asks the app to reload it.
 """
 
@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from romanwatch.config import Config
-from romanwatch.monitor.mast import query_new
-from romanwatch.monitor.run import (
+from roman_explorer.config import Config
+from roman_explorer.monitor.mast import query_new
+from roman_explorer.monitor.run import (
     FILTER,
     MonitorState,
     default_since,

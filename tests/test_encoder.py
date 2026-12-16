@@ -2,16 +2,23 @@ import numpy as np
 import pytest
 import torch
 
-from romanwatch.models.encoder import Encoder, ProjectionHead, count_params
-from romanwatch.train.artefact_head import CLASSES, predict_proba, train_head
-from romanwatch.train.augment import (
+from roman_explorer.models.encoder import Encoder, ProjectionHead, count_params
+from roman_explorer.train.artefact_head import CLASSES, predict_proba, train_head
+from roman_explorer.train.augment import (
     asinh_stretch,
     gaussian_blur,
     physics_augment,
     random_rot_flip,
     standard_augment,
 )
-from romanwatch.train.ssl import SSLConfig, embed, knn_accuracy, load_encoder, nt_xent, train_ssl
+from roman_explorer.train.ssl import (
+    SSLConfig,
+    embed,
+    knn_accuracy,
+    load_encoder,
+    nt_xent,
+    train_ssl,
+)
 
 
 def _stamps(n=8, seed=0):
@@ -60,7 +67,7 @@ def test_physics_augment_keeps_background_unit_sigma():
     x = torch.randn(64, 1, 64, 64)
     stretched = physics_augment(x, torch.Generator().manual_seed(0))
     # invert the asinh stretch to check the noise level in sigma units
-    from romanwatch.data.transforms import ASINH_SCALE, ASINH_SOFTENING
+    from roman_explorer.data.transforms import ASINH_SCALE, ASINH_SOFTENING
 
     sigma_units = torch.sinh(stretched * ASINH_SCALE) * ASINH_SOFTENING
     assert 0.5 < sigma_units.std().item() < 1.5
